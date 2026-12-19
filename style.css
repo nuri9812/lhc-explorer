@@ -360,8 +360,11 @@ input[type=range] { accent-color: var(--accent); min-width: 0; width: 100%; marg
 @media (max-width: 590px) {
   .console { grid-template-columns: minmax(0, 1fr); grid-template-areas: "timeline" "map" "machine" "info"; gap: 10px; }
   .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ring-canvas { height: clamp(210px, 72vw, 310px); }
+  .ip-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ip-options :is(button, a) { flex-direction: column; justify-content: center; gap: 2px; padding-inline: 3px; }
+  .ring-canvas { height: clamp(245px, 78vw, 360px); }
   .machine-view > canvas { height: clamp(130px, 42vw, 180px); }
+  .map-panel .visual-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
   .technology-grid > div, .lesson-heading, .lesson-links { padding: 12px; }
   .ion-path figcaption { padding-inline: 12px; }
   .ion-note { margin-inline: 12px; }
@@ -486,4 +489,11 @@ input[type=range] { accent-color: var(--accent); min-width: 0; width: 100%; marg
   .theme-options { grid-template-columns: minmax(0, 1fr); }
   .theme-preview { height: 49px; }
   .masthead nav { width: 100%; column-gap: 11px; }
+}
+
+@media (pointer: coarse) {
+  .dashboard :is(.masthead nav a, .steps button, .steps a, .ip-options button, .ip-options a, .map-toggle, .detector-keys button, .experiment-playback button) {
+    min-height: 44px;
+  }
+  .dashboard #map-zoom-out { min-width: 44px; }
 }
