@@ -1,0 +1,112 @@
+"use strict";
+
+const preferenceThemes = ["dark", "light", "blue"];
+const themeBackgrounds = { dark: "#0b1017", light: "#eff4f5", blue: "#0d1729" };
+const preferenceLanguages = ["ko", "en"];
+const preferenceKey = "lhc-explorer.preferences";
+const preferenceRoot = document.documentElement;
+const preferenceUrl = new URL(window.location.href);
+let storedPreferences = {};
+try {
+  storedPreferences = JSON.parse(window.localStorage.getItem(preferenceKey) || "{}") ?? {};
+} catch {
+  // The URL keeps preferences available when local storage is restricted.
+}
+const preferences = {
+  theme: [preferenceUrl.searchParams.get("theme"), storedPreferences.theme].find(value => preferenceThemes.includes(value)) ?? "dark",
+  language: [preferenceUrl.searchParams.get("lang"), storedPreferences.language].find(value => preferenceLanguages.includes(value)) ?? "ko",
+};
+const appLocale = preferences.language === "en" ? "en-US" : "ko-KR";
+
+function applyPreferences() {
+  preferenceRoot.dataset.theme = preferences.theme;
+  preferenceRoot.lang = preferences.language;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeBackgrounds[preferences.theme]);
+}
+
+function savePreferences() {
+  try {
+    window.localStorage.setItem(preferenceKey, JSON.stringify(preferences));
+  } catch {
+    // The page links also carry the selected values.
+  }
+}
+
+function tr(message, ...values) {
+  const key = typeof message === "string" ? message
+    : message.map((part, index) => part + (index < values.length ? `{${index}}` : "")).join("");
+  const text = preferences.language === "en" ? englishTranslations[key] ?? key : key;
+  return values.length === 0 ? text : text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)]));
+}
+
+function preferenceLink(href) {
+  const url = new URL(href, window.location.href);
+  url.searchParams.set("lang", preferences.language);
+  url.searchParams.set("theme", preferences.theme);
+  return url.href;
+}
+
+function updatePreferenceLinks() {
+  for (const link of document.querySelectorAll('a[href]')) {
+    const href = link.getAttribute("href");
+    if (href.startsWith("#") || !href) continue;
+    const url = new URL(href, window.location.href);
+    if (url.protocol === preferenceUrl.protocol && url.host === preferenceUrl.host
+      && url.pathname.slice(0, url.pathname.lastIndexOf("/") + 1) === preferenceUrl.pathname.slice(0, preferenceUrl.pathname.lastIndexOf("/") + 1)
+      && url.pathname.endsWith(".html")) {
+      link.href = preferenceLink(href);
+    }
+  }
+}
+
+function translateDocument() {
+  if (preferences.language !== "en") return;
+  const elements = document.querySelectorAll("[aria-label], [title], [alt], [placeholder]");
+  for (const element of elements) {
+    for (const name of ["aria-label", "title", "alt", "placeholder"]) {
+      const value = element.getAttribute(name);
+      if (value) element.setAttribute(name, tr(value));
+    }
+  }
+  const nodes = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode;
+    const raw = node.nodeValue;
+    if (!/[가-힣]/.test(raw) || node.parentElement.closest('script, style, [translate="no"]')) continue;
+    const key = raw.trim().replace(/\s+/g, " ");
+    const translation = tr(key);
+    if (translation === key) continue;
+    const leading = translation.startsWith(" ") ? "" : raw.match(/^\s*/)[0];
+    node.nodeValue = leading + translation + raw.match(/\s*$/)[0];
+  }
+}
+
+applyPreferences();
+savePreferences();
+document.addEventListener("DOMContentLoaded", () => {
+  translateDocument();
+  updatePreferenceLinks();
+  const form = document.getElementById("preferences-form");
+  if (!form) return;
+  form.querySelector(`[name="theme"][value="${preferences.theme}"]`).checked = true;
+  form.querySelector(`[name="language"][value="${preferences.language}"]`).checked = true;
+  form.addEventListener("change", event => {
+    const { name, value } = event.target;
+    if (name === "theme" && preferenceThemes.includes(value)) {
+      preferences.theme = value;
+      applyPreferences();
+      savePreferences();
+      updatePreferenceLinks();
+      try {
+        window.history.replaceState(null, "", preferenceLink(window.location.href));
+      } catch {
+        window.location.replace(preferenceLink(window.location.href));
+      }
+    }
+    if (name === "language" && preferenceLanguages.includes(value)) {
+      preferences.language = value;
+      savePreferences();
+      window.location.replace(preferenceLink(window.location.href));
+    }
+  });
+});

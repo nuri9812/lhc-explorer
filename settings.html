@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1017">
+  <title>LHC Explorer — Settings</title>
+  <script src="preferences.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="translations.js" defer></script>
+</head>
+<body class="dashboard preferences-page">
+<header class="site-header">
+  <div class="frame masthead">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>LHC <span>EXPLORER</span></a>
+    <nav aria-label="주 메뉴"><a href="index.html">빔 시뮬레이션</a><a href="principles.html">Details</a><a href="fundamentals.html">공통 원리</a><a href="settings.html" aria-current="page">Settings</a><a href="references.html">References</a></nav>
+  </div>
+</header>
+<main class="frame">
+  <section class="intro">
+    <div>
+      <h1>설정</h1>
+      <p class="lede">테마와 언어는 모든 페이지에 적용됩니다.</p>
+    </div>
+  </section>
+  <form id="preferences-form" class="preferences-form">
+    <fieldset class="preferences-panel">
+      <legend>테마</legend>
+      <div class="theme-options">
+        <label class="preference-option">
+          <span class="theme-preview theme-preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="preference-choice"><input type="radio" name="theme" value="dark" checked> 다크</span>
+          <span class="preference-caption">짙은 차콜 배경과 청록색 포인트</span>
+        </label>
+        <label class="preference-option">
+          <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="preference-choice"><input type="radio" name="theme" value="light"> 밝은 테마</span>
+          <span class="preference-caption">밝은 배경과 짙은 청록색 포인트</span>
+        </label>
+        <label class="preference-option">
+          <span class="theme-preview theme-preview-blue" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="preference-choice"><input type="radio" name="theme" value="blue"> 딥 블루</span>
+          <span class="preference-caption">남색 배경과 푸른색 포인트</span>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset class="preferences-panel">
+      <legend>언어</legend>
+      <div class="language-options">
+        <label class="preference-option preference-choice" translate="no"><input type="radio" name="language" value="ko" checked> 한국어</label>
+        <label class="preference-option preference-choice" translate="no"><input type="radio" name="language" value="en"> English</label>
+      </div>
+    </fieldset>
+  </form>
+</main>
+</body>
+</html>
