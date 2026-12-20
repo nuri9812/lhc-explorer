@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101414">
+  <title>LHC Explorer — PbPb</title>
+  <script src="preferences.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="translations.js" defer></script>
+  <script src="shared.js" defer></script>
+  <link rel="stylesheet" href="journey.css">
+  <script src="geography.js" defer></script>
+  <script src="filling.js" defer></script>
+  <script defer src="lead-data.js"></script>
+  <script defer src="lead.js"></script>
+</head>
+<body class="dashboard">
+<header class="site-header">
+  <div class="frame masthead">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>LHC <span>EXPLORER</span></a>
+    <nav aria-label="주 메뉴"><a id="simTab" href="pbpb.html">빔 시뮬레이션</a><a id="detailTab" href="#details">Details</a><a href="fundamentals.html">공통 원리</a><a href="settings.html">Settings</a><a href="references.html">References</a></nav></div></header>
+<main class="frame">
+<section class="intro simulation-intro"><div><h1>납 이온의 여정</h1><p class="lede">납 증기에서 시작해 핵자쌍당 5.36 TeV로 충돌하기까지.</p></div>
+<p class="visualization-note" hidden></p>
+<div class="run-tag"><strong>²⁰⁸Pb · RUN 3</strong><a href="index.html">가속기 선택 ↗</a></div></section>
+<nav class="steps" id="ionSteps" aria-label="운전 단계별 기술"></nav>
+<div class="ip-options" id="ports" hidden></div>
+<div class="beam-tools"><button id="overview" class="map-toggle">전체 지도</button><button id="freeze" class="map-toggle">일시정지</button><span id="legend"></span></div>
+<section id="fill" data-species="pbpb" hidden></section>
+      <div class="ion-layout">
+<section class="site-map"><h2>CERN · PbPb</h2><canvas id="ionMap" width="490" height="456" aria-label="CERN · Linac3 → LEIR → PS → SPS → LHC"></canvas><p id="mapNote"></p></section>
+<section class="closeup"><h2 id="diagramTitle"></h2><canvas id="ionView" width="440" height="288"></canvas><label id="adjust"><span></span><input type="range" min="0" max="100" value="50"><output></output></label><p id="result" hidden></p><p id="caption"></p></section>
+<aside class="ion-read"><small id="charge"></small><h2 id="headline"></h2><p id="summary"></p><strong id="metric"></strong><p id="meaning"></p><a class="text-link" id="more" href="#details">단계 상세 보기</a></aside>
+</div>
+<section id="details" hidden><h2 id="detailTitle"></h2><div id="notes"></div></section>
+<footer class="footer"><a id="related" hidden></a><a id="source"></a><a href="references.html#lead">References · PbPb ↗</a><a id="nextStage"></a></footer>
+</main></body></html>

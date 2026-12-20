@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101414">
+  <title>LHC Explorer — 양성자 빔 시뮬레이션</title>
+  <script src="preferences.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="translations.js" defer></script>
+  <script src="shared.js" defer></script>
+  <script src="collision-experiments.js" defer></script>
+  <script src="collision-events.js" defer></script>
+  <script src="geography.js" defer></script>
+  <script src="filling.js" defer></script>
+  <script src="bunches.js" defer></script>
+  <script src="simulation.js" defer></script>
+</head>
+<body class="dashboard">
+<header class="site-header">
+  <div class="frame masthead">
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>LHC <span>EXPLORER</span></a>
+    <nav aria-label="주 메뉴"><a href="pp.html" aria-current="page">빔 시뮬레이션</a><a href="principles.html">Details</a><a href="fundamentals.html">공통 원리</a><a href="settings.html">Settings</a><a href="references.html">References</a></nav>
+  </div>
+</header>
+<main class="frame">
+  <section class="intro simulation-intro">
+    <div>
+      <h1>양성자의 여정</h1>
+      <p class="lede">수소에서 출발한 양성자가 27 km의 링을 돌아 서로 마주치기까지.</p>
+    </div>
+    <p class="visualization-note"><strong>시각화 설정</strong> 번치 간격·속도는 화면용 임의 값입니다.</p>
+    <div class="run-tag"><strong>RUN 3</strong><span>양성자–양성자 개념 모형</span></div>
+  </section>
+
+  <div class="console">
+    <section class="timeline" aria-label="빔 진행 및 지도 구역 선택">
+      <div class="playback">
+        <label for="progress">연속 재생</label>
+        <progress id="progress" value="0"></progress>
+      </div>
+      <p class="transfer-status"><span>모형 누계</span><span id="ti2-count">TI2 · 주입 대기</span><span id="ti8-count">TI8 · 주입 대기</span><span id="ip-count">IP5 · 번치 교차 0회</span></p>
+      <div class="steps" role="group" aria-label="지도 확대 구역">
+        <button type="button" aria-pressed="false"><span>01</span>음이온 생성</button>
+        <button type="button" aria-pressed="false"><span>02</span>추출·전자 분리</button>
+        <button type="button" aria-pressed="false"><span>03</span>RFQ 주입·가속</button>
+        <button type="button" aria-pressed="false"><span>04</span>PSB</button>
+        <button type="button" aria-pressed="false"><span>05</span>PS</button>
+        <button type="button" aria-pressed="false"><span>06</span>SPS</button>
+        <button type="button" aria-pressed="false"><span>07</span>LHC 주입</button>
+        <button type="button" aria-pressed="false"><span>08</span>에너지 램프</button>
+        <button type="button" aria-pressed="false" aria-current="step" aria-controls="collision-options"><span>09</span>IP 충돌</button>
+      </div>
+      <div class="ip-options" id="collision-options" role="group" aria-label="충돌점 선택" hidden>
+        <button type="button" data-collision-experiment="cms" aria-pressed="true">CMS <small>IP5</small></button>
+        <button type="button" data-collision-experiment="atlas" aria-pressed="false">ATLAS <small>IP1</small></button>
+        <button type="button" data-collision-experiment="lhcb" aria-pressed="false">LHCb <small>IP8</small></button>
+        <button type="button" data-collision-experiment="alice" aria-pressed="false">ALICE <small>IP2</small></button>
+      </div>
+      <section id="fill" data-species="pp" hidden></section>
+      <p class="model-note"><strong>연속 재생</strong>은 주입과 네 IP의 대표 교차를 함께 보여줍니다. 실제 한 필(fill)은 주입을 마친 뒤 가속·집속·정렬을 거쳐 안정 빔에 들어갑니다. IP별 교차 횟수는 번치 배치에 따라 달라집니다.</p>
+    </section>
+    <section class="visual map-panel" aria-labelledby="map-heading">
+      <div class="visual-header">
+        <div>
+          <h2 id="map-heading">CERN 가속기 지도</h2>
+          <p class="map-note"><span id="map-area">전체 배치</span> · 북쪽이 위 · 터널 경로와 빔 간격은 개략</p>
+        </div>
+        <div class="map-controls" role="group" aria-label="지도 축척">
+          <button type="button" class="map-toggle" id="map-zoom-out" aria-label="지도 축소" title="지도 축소" disabled>−</button>
+          <button type="button" class="map-toggle" id="map-overview" aria-pressed="true">전체 지도</button>
+        </div>
+      </div>
+      <canvas class="ring-canvas" id="ring" role="img" aria-label="북쪽의 CMS, 남쪽의 ATLAS, 남서쪽의 ALICE, 남동쪽의 LHCb. Meyrin의 Linac4, PSB, PS에서 SPS를 거쳐 TI2와 TI8로 이어지는 가속기 지도."></canvas>
+      <div class="visual-footer"><span><i class="dot cyan"></i>빔 1 · 시계 방향</span><span><i class="dot amber"></i>빔 2 · 반시계 방향</span><span>TI2·TI8과 LHC의 점 하나 · 대표 번치 1개</span><span><i class="diamond"></i>충돌점 (IP)</span></div>
+    </section>
+    <section class="machine-view" aria-labelledby="machine-view-title">
+      <div class="machine-view-header"><h3 id="machine-view-title">IP5 · CMS 확대</h3><p id="machine-projection">종단면 · 빔 축을 옆에서 본 개념도</p></div>
+      <canvas id="machine-diagram" role="img" aria-label="IP5의 CMS 검출기를 통과하는 양성자 번치"></canvas>
+      <p class="machine-caption" id="machine-caption">대표 번치 네 쌍이 차례로 교차 · 섬광 하나는 번치 교차 한 번을 표시</p>
+      <p class="machine-caption collision-event-caption" id="collision-event-caption" hidden></p>
+      <section class="bunch-view" aria-labelledby="bunch-title">
+        <div class="bunch-heading">
+          <h4 id="bunch-title">번치 구조</h4>
+          <span>진행 방향의 입자 분포</span>
+        </div>
+        <canvas id="bunch-diagram" role="img" aria-label="IP5에서 양쪽 번치가 겹치는 입자 분포"></canvas>
+        <p class="bunch-caption" id="bunch-caption">IP5에서 양쪽 번치가 겹칠 때 일부 양성자가 충돌합니다. 나머지 양성자는 충돌점을 지나 계속 순환합니다.</p>
+      </section>
+    </section>
+    <aside class="readout" aria-labelledby="phase-title">
+      <div class="readout-top"><span>관찰 단계</span><span class="status" id="phase-code">SQUEEZE &amp; COLLIDE</span></div>
+      <div class="phase-copy" aria-live="polite">
+        <div class="phase-number" id="phase-number">09 / 09</div>
+        <h2 id="phase-title">IP5 · CMS 집속 및 충돌</h2>
+        <p id="phase-description">힉스 보손의 성질을 정밀하게 재고 새로운 입자의 흔적을 찾는 범용 실험입니다. 큰 초전도 솔레노이드가 트래커와 열량계를 둘러싸고, 바깥층은 뮤온을 검출합니다.</p>
+      </div>
+      <dl class="metrics">
+        <div><dt id="energy-label">빔당 에너지</dt><dd id="energy">6.80 <small>TeV</small></dd></div>
+        <div><dt id="detail-label">질량중심 에너지 √s</dt><dd class="secondary" id="detail">13.6 TeV</dd></div>
+      </dl>
+      <a class="text-link" id="topic-link" href="principles.html#cms">단계 상세 보기 <span aria-hidden="true">↗</span></a>
+    </aside>
+  </div>
+  <footer class="footer"><span><a href="https://home.cern/accelerator-report-lhc-reached-1200-bunches-beam-full-intensity-sight/">CERN 필 운전 순서 ↗</a> <a href="https://home.cern/accelerator-report-exploring-potential-performance-increases/">CERN 번치 자료 ↗</a> <a href="https://passeport-big-bang.web.cern.ch/category/faq/page/2/">CERN 위치 자료 ↗</a> <a href="https://wiki.openstreetmap.org/wiki/CERN">가속기 배치 · © OpenStreetMap contributors ↗</a></span></footer>
+</main>
+</body>
+</html>
