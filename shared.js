@@ -1,7 +1,7 @@
 "use strict";
 
 const themeStyles = getComputedStyle(document.documentElement);
-const readInk = () => Object.fromEntries(Object.entries({
+const ink = Object.fromEntries(Object.entries({
   cyan: "beam-one",
   amber: "amber",
   white: "text",
@@ -18,14 +18,6 @@ const readInk = () => Object.fromEntries(Object.entries({
   outer: "detector-outer",
   measurement: "measurement",
 }).map(([role, token]) => [role, themeStyles.getPropertyValue(`--${token}`).trim()]));
-const ink = readInk();
-function refreshInk(){
-  Object.assign(ink, readInk());
-  window.dispatchEvent(new Event("inkchange"));
-}
-window.addEventListener("palettechange", refreshInk);
-document.addEventListener("DOMContentLoaded", refreshInk);
-window.addEventListener("load", refreshInk);
 const tau = Math.PI * 2;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const mix = (from, to, weight) => from + (to - from) * weight;
@@ -69,13 +61,14 @@ function disc(context, x, y, radius, color) {
 
 function label(context, text, x, y, { color = ink.muted, size = 12, align = "left", bold = false } = {}) {
   context.fillStyle = color;
-  context.font = `${bold ? 700 : 400} ${size}px "IBM Plex Mono", Menlo, Pretendard, monospace`;
+  context.font = `${bold ? 700 : 400} ${size}px ui-monospace, monospace`;
   context.textAlign = align;
   context.textBaseline = "middle";
   context.fillText(text, x, y);
 }
 
 function particle(context, x, y, radius, color) {
+  disc(context, x, y, radius * 1.3, color + "30");
   disc(context, x, y, radius, color);
   disc(context, x, y, radius * .36, ink.core);
 }

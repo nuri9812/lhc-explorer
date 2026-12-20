@@ -115,11 +115,7 @@ function selectJP(){
 window.addEventListener("hashchange",selectJP);
 window.addEventListener("resize",request);
 
-let {cyan,amber,field,white,muted,ion,line,rail,surface,steel,muon}=ink;
-window.addEventListener("inkchange",()=>{
-  ({cyan,amber,field,white,muted,ion,line,rail,surface,steel,muon}=ink);
-  request();
-});
+const {cyan,amber,field,white,muted,ion,line,rail,surface,steel,muon}=ink;
 const text=(c,s,x,y,color=white,size=15)=>label(c,s,x,y,{align:"center",color,size});
 const seg=(c,x,y,u,v,col=line,w=1.4)=>traced(c,[[x,y],[u,v]],col,w);
 function rect(c,x,y,w,h,col,fill=col+"28"){

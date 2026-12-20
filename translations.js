@@ -1,10 +1,6 @@
 "use strict";
 
 const englishTranslations = {
-  "상세": "Details",
-  "참고문헌": "References",
-  "흑연색 바탕 · 파랑과 호박색 빔": "Graphite with blue and amber beams",
-  "종이색 바탕 · 코발트와 주홍색 빔": "Paper with cobalt and vermilion beams",
   "LHC · 애니메이션": "LHC · Animation",
   "시각 최적화": "Visually optimized",
   "대표 번치로 주입과 교차를 한눈에 봅니다.": "Follow injection and crossings with representative bunches.",

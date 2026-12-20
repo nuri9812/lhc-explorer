@@ -70,7 +70,27 @@ const leadMap=(()=>{
     }
     if(active!==undefined){
       const segment=path[active];
-      particle(c,...segment.at(frac(t/(segment===ps||segment===leir?3:1.4))),4,ink.white);
+      const dot=(u,color=ink.cyan,r=3.5)=>particle(c,...segment.at(frac(u)),r,color);
+      if(segment===leir){
+        const {pulses,turn,capture,now}=leadDiagrams.leirState(t,diagramState.cooling);
+        if(pulses<7)particle(c,mix(first[0],322,now/.7-pulses),332,3.5,ink.cyan);
+        for(let j=0;j<pulses;j++)for(const i of [4,12]){
+          dot(leadDiagrams.leirPosition(turn,capture,j,now-.7*(j+1),i));
+        }
+      }else if(segment===ps){
+        const {split}=leadDiagrams.psState(t);
+        for(const d of [-1,1])for(const offset of [0,.5])dot(t/2.8+offset+d*.08*split);
+      }else if(stage===1){
+        const u=frac(t/2);
+        dot(mix(u,u*u,.6*diagramState.gain));
+      }else{
+        const count=stage===5?4:1;
+        for(let j=0;j<count;j++){
+          const u=frac(t/2.2-.08*j);
+          const stripped=stage===2?u>29/93:stage===5?u>120/213:true;
+          dot(u,stripped?ink.cyan:ink.ion);
+        }
+      }
     }
   }
 
@@ -99,14 +119,14 @@ const leadMap=(()=>{
   function destination(i,p=port,point=null){
     const s=journey[i];
     const title=point?.name||(i===8?ports[p][0]+" · IP"+ports[p][1]:s.name);
-    const body=i===8?ports[p][2]:i===11?leadDump.intro:s.intro;
-    return [stepNumber(i===8?experimentStep(p):i)+" · "+title,point?.note||body,
-      ()=>go(i===8?experimentStep(p):i,detail,p,point)];
+    const body=i===8?ports[p][2]:i===journey.length-1?leadDump.intro:s.intro;
+    return [stepNumber(i)+" · "+title,point?.note||body,
+      ()=>go(i,detail,p,point),sitePhotos.key(i,p,point)];
   }
   function siteData(site){
     const p=ports.findIndex(v=>v[1]===site.id);
     if(p!==-1)return destination(8,p);
-    if(site.id===6)return destination(11);
+    if(site.id===6)return destination(journey.length-1);
     const point={name:site.name,center:project(site.position),id:site.id};
     point.title=site.id===4?lang("고주파 가속","RF acceleration"):lang("빔 정리","Collimation");
     point.note=site.id===4?
@@ -175,7 +195,7 @@ const leadMap=(()=>{
     const captions=[];
     function queueLabel(context,name,x,y,options){
       if(name==="26.7 km"&&z>1.3)return;
-      if(cssScale<.68&&!/^(IP|P[3467]|SPS|CERN Meyrin|LHC)/.test(name))return;
+      if(cssScale<.68&&!/^(IP|P[3467]|SPS|CERN Meyrin|LHC)/.test(name)&&!(stage===7&&name.startsWith("TI")))return;
       const site=lhcSites.find(site=>site.name===name);
       if(site){
         // Scale the label offset with the highlighted diamond rather than
@@ -209,10 +229,11 @@ const leadMap=(()=>{
     if(blend<1){
       layer(gx,gy,z,1-blend);
       drawMapBase(c,stage>=8&&id!=="dump"?"collision":stage===7?(mapPoint?.id?mapPoint.id===4?"ramp":"":"injection"):"",true,true,size/z,z,ip,queueLabel);
-      if(id!=="dump"){
-        if(filling&&stage<ions.length)filling.map(c);
-        else drawRepresentativeIons(c,t);
-      }
+      if(filling&&stage<ions.length){
+        filling.map(c);
+        // The LHC filling pattern does not include the SPS injector train.
+        if(stage===6)drawRepresentativeIons(c,t,diagramState);
+      }else drawRepresentativeIons(c,t,diagramState);
       c.restore();
       c.save();
       c.globalAlpha=1-blend;
@@ -236,7 +257,7 @@ const leadMap=(()=>{
       // Register paths after applying exactly the same camera as the ink.
       const r=18/(cssScale*z);
       for(const [path,i,name] of [[lhcRoute,7,"LHC"],[spsRoute,6,"SPS"],...transferRoutes.map((p,j)=>[p,7,injectionSites[j].name])]){
-        const data=destination(i);
+        const data=destination(i,port,{name});
         // Use the inverse of the painted frame, not the camera's final
         // target: a tap during the zoom must select the visible arc.
         const inverse=c.getTransform().inverse();

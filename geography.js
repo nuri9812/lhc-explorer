@@ -2,6 +2,8 @@
 
 const mapWidth = 490;
 const mapHeight = 456;
+const mapColor = ink.ion;
+const mapMuted = ink.line;
 const samplesPerSection = 24;
 
 function project([latitude, longitude]) {
@@ -97,8 +99,8 @@ const meyrinToSps = curve([
   meyrin, [meyrin[0] - 7, meyrin[1] - 7], project([46.235, 6.0445]), spsRoute.at(spsEntrance),
 ]);
 const injectionSites = [
-  { id: 2, name: "TI2", direction: 1, get color() { return ink.cyan; }, progress: siteProgress(2) - .009, spsExit: .08 },
-  { id: 8, name: "TI8", direction: -1, get color() { return ink.amber; }, progress: siteProgress(8) + .009, spsExit: .72 },
+  { id: 2, name: "TI2", direction: 1, color: ink.cyan, progress: siteProgress(2) - .009, spsExit: .08 },
+  { id: 8, name: "TI8", direction: -1, color: ink.amber, progress: siteProgress(8) + .009, spsExit: .72 },
 ];
 const transferWaypoints = [[46.2376, 6.0288], [46.231, 6.076]];
 const transferRoutes = injectionSites.map((beam, index) => {
@@ -164,9 +166,9 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLa
   }
 
   drawRoute(context, spsRoute, ink.rail, 7);
-  drawRoute(context, spsRoute, onSps ? ink.ion : ink.line, 2.3);
+  drawRoute(context, spsRoute, onSps ? mapColor : mapMuted, 2.3);
   transferRoutes.forEach((path, index) => {
-    const color = onLhc ? injectionSites[index].color : ink.line;
+    const color = onLhc ? injectionSites[index].color : mapMuted;
     context.save();
     context.setLineDash([5, 4]);
     drawRoute(context, path, color, 1.65);
@@ -177,14 +179,14 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLa
   });
 
   const [mx, my] = meyrin;
-  drawRoute(context, meyrinToSps, ink.ion, 1.35);
+  drawRoute(context, meyrinToSps, mapColor, 1.35);
   disc(context, mx, my, 9, ink.rail);
-  disc(context, mx, my, 5, ink.ion);
+  disc(context, mx, my, 5, mapColor);
   traced(context, [[mx - 3, my + 5], [mx - 21, my + 19]], ink.line);
   writeLabel(context, "CERN Meyrin", mx - 24, my + 26, { size, align: "right", color: ink.white });
 
   const spsLabel = project([46.2463, 6.0526]);
-  writeLabel(context, "SPS", ...spsLabel, { align: "center", color: onSps ? ink.ion : ink.white, size, bold: true });
+  writeLabel(context, "SPS", ...spsLabel, { align: "center", color: onSps ? mapColor : ink.white, size, bold: true });
   if (zoom < 1.7) {
     writeLabel(context, "LHC", 244, 166, { size: 31 / zoom, align: "center", color: ink.white, bold: true });
     writeLabel(context, "26.7 km", 244, 194, { size, align: "center", color: ink.muted });
@@ -197,11 +199,8 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLa
       || (phase === "injection" && (site.id === 2 || site.id === 8));
     const color = highlighted ? (site.id === 8 ? ink.amber : ink.cyan) : isIP ? ink.white : ink.muted;
     if (highlighted) {
-      context.beginPath();
-      context.arc(x,y,10,0,tau);
-      context.strokeStyle=color;
-      context.lineWidth=1;
-      context.stroke();
+      disc(context, x, y, 17, color + "22");
+      disc(context, x, y, 11, color + "35");
     }
     context.save();
     context.translate(x, y);

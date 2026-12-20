@@ -1,73 +1,32 @@
-@font-face {
-  font-family: Pretendard;
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: local("Pretendard Variable"), url("https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2");
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-display: swap;
-  src: local("IBM Plex Mono"), url("https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
-}
-:root, :root[data-theme="light"], .theme-preview-light {
-  color-scheme: light;
-  --bg-page: #F7F5F0;
-  --bg-surface: #FAF9F6;
-  --bg-elevated: #FFFFFF;
-  --border-subtle: #DCD7CC;
-  --border-strong: #C4BEB2;
-  --text-primary: #16181D;
-  --text-secondary: #5E6470;
-  --accent-primary: #0053A1;
-  --accent-secondary: #C84B31;
-  --accent-muted: #7A828E;
-}
-:root[data-theme="dark"], .theme-preview-dark {
-  color-scheme: dark;
-  --bg-page: #0D0F12;
-  --bg-surface: #13161B;
-  --bg-elevated: #1A1E26;
-  --border-subtle: #252A33;
-  --border-strong: #363E4D;
-  --text-primary: #E8ECF1;
-  --text-secondary: #8B94A3;
-  --accent-primary: #4C9AFF;
-  --accent-secondary: #E5A00D;
-  --accent-muted: #525B6B;
-}
-
-/* Aliases shared by the existing CSS and canvas renderers. Canvas colors
-   remain six-digit values so opacity suffixes also follow the theme. */
-:root, .theme-preview {
-  --background: var(--bg-page);
-  --panel: var(--bg-surface);
-  --edge: var(--border-subtle);
-  --text: var(--text-primary);
-  --muted: var(--text-secondary);
-  --accent: var(--accent-primary);
-  --raised-surface: var(--bg-elevated);
-  --highlight-surface: color-mix(in srgb, var(--accent-primary) 9%, var(--bg-surface));
-  --control-edge: var(--border-strong);
-  --diagram-bg: var(--bg-surface);
-  --diagram-grid: color-mix(in srgb, var(--border-subtle) 38%, transparent);
-  --diagram-rail-bed: var(--border-subtle);
-  --diagram-structure: var(--accent-muted);
-  --diagram-signal-surface: var(--bg-elevated);
-  --diagram-core: var(--bg-elevated);
-  --beam-one: var(--accent-primary);
-  --amber: var(--accent-secondary);
-  --ion: var(--accent-primary);
-  --detector-field: var(--accent-secondary);
-  --detector-muon: var(--text-primary);
-  --detector-steel: var(--accent-muted);
-  --detector-outer: var(--accent-secondary);
-  --measurement: var(--text-primary);
+:root, .theme-preview-dark {
+  --background: #101414;
+  --panel: #1a2020;
+  --edge: #364140;
+  --text: #f0f5f3;
+  --muted: #b6c4c0;
+  --accent: #a2dacc;
+  --raised-surface: #212a29;
+  --highlight-surface: #253c37;
+  --control-edge: #71837e;
+  --diagram-bg: #121919;
+  --diagram-grid: #b6c4c00e;
+  --diagram-rail-bed: #303f3d;
+  --diagram-structure: #819690;
+  --diagram-signal-surface: #23433d;
+  --diagram-core: #f6fffc;
+  --beam-one: #67e2cc;
+  --amber: #fbc16c;
+  --ion: #c3afe9;
+  --detector-field: #96b9ec;
+  --detector-muon: #a8d89b;
+  --detector-steel: #b5bfbe;
+  --detector-outer: #f19c87;
+  --measurement: #e4c3ef;
 }
 :root {
-  --mono: "IBM Plex Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-  --display: Pretendard, -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
-  font-family: var(--display);
+  color-scheme: dark;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--background); color: var(--text); }
@@ -91,6 +50,7 @@ button { color: inherit; }
 .masthead nav a:hover, .masthead nav a[aria-current] { color: var(--text); }
 .masthead nav a[aria-current] { border-color: var(--accent); }
 .intro { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 46px 0 30px; }
+:root { --display: Georgia, "AppleMyungjo", "Nanum Myeongjo", Batang, serif; }
 h1 { font-size: clamp(36px, 5.4vw, 69px); letter-spacing: -.045em; margin: 0; font-weight: 710; line-height: 1.11; }
 .lede { color: var(--muted); margin: 16px 0 0; line-height: 1.65; font-size: 16px; letter-spacing: -.025em; }
 .run-tag { display: flex; flex-direction: column; gap: 8px; padding: 5px 0 5px 16px; border-left: 1px solid var(--edge); color: var(--muted); font-size: 12px; white-space: nowrap; margin-bottom: 3px; }
@@ -459,10 +419,87 @@ input[type=range] { accent-color: var(--accent); min-width: 0; width: 100%; marg
 }
 
 /* Shared appearance settings */
+:root[data-theme="light"], .theme-preview-light {
+  color-scheme: light;
+  --background: #f1efe7;
+  --panel: #fffef9;
+  --edge: #cfcbbf;
+  --text: #242922;
+  --muted: #52584f;
+  --accent: #145645;
+  --raised-surface: #f5f3ea;
+  --highlight-surface: #e2ebe1;
+  --control-edge: #737d70;
+  --diagram-bg: #faf8f0;
+  --diagram-grid: #60543912;
+  --diagram-rail-bed: #dcdcd0;
+  --diagram-structure: #67776d;
+  --diagram-signal-surface: #d5e6dc;
+  --diagram-core: #fffef8;
+  --beam-one: #005f59;
+  --amber: #90430b;
+  --ion: #654582;
+  --detector-field: #385e8c;
+  --detector-muon: #396538;
+  --detector-steel: #535d68;
+  --detector-outer: #943b37;
+  --measurement: #783e74;
+}
+:root[data-theme="blue"], .theme-preview-blue {
+  --background: #091629;
+  --panel: #10243c;
+  --edge: #304864;
+  --text: #eff6ff;
+  --muted: #b8cbe3;
+  --accent: #a2ccff;
+  --raised-surface: #192f4c;
+  --highlight-surface: #203e60;
+  --control-edge: #708eb2;
+  --diagram-bg: #0b1c33;
+  --diagram-grid: #a3caff12;
+  --diagram-rail-bed: #273f60;
+  --diagram-structure: #809fc4;
+  --diagram-signal-surface: #204262;
+  --diagram-core: #f4faff;
+  --beam-one: #75d6ff;
+  --amber: #ffd294;
+  --ion: #c5b5f2;
+  --detector-field: #a6b6ff;
+  --detector-muon: #83dbbd;
+  --detector-steel: #b4c5d9;
+  --detector-outer: #ff9f92;
+  --measurement: #edc3f3;
+}
+:root[data-theme="copper"], .theme-preview-copper {
+  --background: #1c1816;
+  --panel: #27211e;
+  --edge: #51443b;
+  --text: #f5eee8;
+  --muted: #d0c0b3;
+  --accent: #e6ad88;
+  --raised-surface: #302823;
+  --highlight-surface: #3e3028;
+  --control-edge: #907d6d;
+  --diagram-bg: #211b18;
+  --diagram-grid: #c8af9c16;
+  --diagram-rail-bed: #43372f;
+  --diagram-structure: #a08a79;
+  --diagram-signal-surface: #404c40;
+  --diagram-core: #fff3e6;
+  --beam-one: #99d3bf;
+  --amber: #ecb08a;
+  --ion: #c6b8d5;
+  --detector-field: #a8bfd5;
+  --detector-muon: #b5cea0;
+  --detector-steel: #c3b6a6;
+  --detector-outer: #e69a8e;
+  --measurement: #e3c3db;
+}
+
 .preferences-form { display: grid; gap: 26px; max-width: 1080px; padding-bottom: 24px; }
 .preferences-panel { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--edge); }
 .preferences-panel legend { padding: 0 9px 0 0; color: var(--text); font-weight: 650; font-size: 15px; }
-.theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.theme-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .preference-option { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; min-width: 0; border-bottom: 2px solid var(--edge); cursor: pointer; }
 .preference-option:hover, .preference-option:has(input:checked) { border-color: var(--accent); }
 .preference-option:has(input:checked) .preference-choice { color: var(--accent); }
@@ -542,8 +579,3 @@ input[type=range] { accent-color: var(--accent); min-width: 0; width: 100%; marg
   .fill-plots { grid-template-columns:1fr; gap:4px; }
   .fill-controls strong { width:100%; }
 }
-
-.theme-switch { display:grid; place-items:center; width:34px; height:34px; padding:0; flex:none; border:1px solid var(--border-strong); border-radius:50%; background:var(--bg-surface); color:var(--text-primary); }
-.theme-switch:hover { color:var(--accent-primary); border-color:currentColor; }
-.theme-switch svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
-[data-theme=light] .sun, [data-theme=dark] .moon { display:none; }

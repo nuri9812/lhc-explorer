@@ -213,7 +213,6 @@ resetButton.addEventListener("click", () => {
   lastTime = undefined;
   drawExperiment();
 });
-window.addEventListener("inkchange", drawExperiment);
 new ResizeObserver(drawExperiment).observe(canvas);
 selectStage();
 updatePlayback();
