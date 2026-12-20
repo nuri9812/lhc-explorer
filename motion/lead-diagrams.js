@@ -4,18 +4,16 @@
 // Only the geometry in these drawings is schematic. Readouts and drawings
 // use the same setting, including when playback is stopped.
 const leadDiagrams=(()=>{
-  const {cyan,amber,ion,line,muted,field,white,surface,rail}=ink;
-  const branches=[-1,0,1].map(d=>curve([[182,133],[260,133],[264,133+d*62],[364,133+d*62]]));
-  const tubes=[151,175,207,247,295,351,415];
-  const foilX=220;
-
+  let cyan,amber,ion,line,muted,field,white,surface,rail;
+  const chargeName=q=>"Pb"+Array.from(String(q),n=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[n]).join("")+"⁺";
   function setting(id,value){
     const v=value/100;
     switch(id){
       case "source": return {q:28+Math.round(v*2)};
       case "linac": {
         const phase=(v-.5)*180;
-        return {phase,gain:Math.cos(phase*Math.PI/180)};
+        const gain=Math.cos(phase*Math.PI/180);
+        return {phase,gain,flight:transit(gain)};
       }
       case "foil":
       case "strip": {
@@ -25,7 +23,10 @@ const leadDiagrams=(()=>{
       }
       case "leir": return {cooling:v};
       case "sps": return {delay:50*v};
-      case "lhc": return {v,proton:6.8*v,perNucleon:6.8*v*82/208};
+      case "lhc": {
+        const proton=mix(injection,6.8,v);
+        return {v,proton,perNucleon:proton*82/208};
+      }
       case "ip": {
         const b=2.4*v, r=Math.min(1,b/2);
         return {b,area:200*(Math.acos(r)-r*Math.sqrt(1-r*r))/Math.PI};
@@ -34,8 +35,10 @@ const leadDiagrams=(()=>{
     }
   }
 
+  // Keep the labels legible when the entire schematic fits a phone width.
+  let labelFloor=0;
   function text(c,s,x,y,color=white,size=16,align="center"){
-    label(c,s,x,y,{color,size,align});
+    label(c,s,x,y,{color,size:Math.max(labelFloor,size),align});
   }
   function stroke(c,x1,y1,x2,y2,color=line,w=1.4){
     traced(c,[[x1,y1],[x2,y2]],color,w);
@@ -55,484 +58,724 @@ const leadDiagrams=(()=>{
     traced(c,points,color,2);
   }
 
+  // Cross sections are in drawing units. The clock deliberately stretches the
+  // process being taught (capture, extraction, etc.), not the speed of light.
+  const unit=x=>clamp(x,0,1);
+  function ease(x){
+    const u=unit(x);
+    return u*u*(3-2*u);
+  }
+  const ramp=(t,start,end)=>ease((t-start)/(end-start));
+  const cycle=(t,period)=>frac(t/period)*period;
+  const turnsPerSecond=1/8;
+  const slots=[0,.16,.32,.48]; // fractions of one sector, four example bunches
+  const sectorTime=1/(8*turnsPerSecond);
+  function rect(c,x,y,w,h,color,fill="22"){
+    c.fillStyle=color+fill;
+    c.fillRect(x,y,w,h);
+    c.strokeStyle=color;
+    c.lineWidth=1;
+    c.strokeRect(x,y,w,h);
+  }
+  function pipe(c,x1,x2,y,r){
+    stroke(c,x1,y,x2,y,rail,2*r);
+    for(const side of [-1,1])stroke(c,x1,y+r*side,x2,y+r*side,line,1);
+  }
+  function coil(c,x,y,w,h,color){
+    for(const side of [-1,1]){
+      const top=y+side*10-(side<0?h:0);
+      rect(c,x,top,w,h,color,"42");
+      for(let i=4;i<w-1;i+=5)stroke(c,x+i,top+1,x+i,top+h-1,color+"a0",1.2);
+    }
+  }
+  function packet(c,x,y,color,r=1){
+    c.save();
+    c.translate(x,y);
+    c.scale(r,r);
+    c.fillStyle=color+"38";
+    c.beginPath();
+    c.ellipse(0,0,9,5,0,0,tau);
+    c.fill();
+    for(const [dx,dy] of [[-5,-1],[-2,2],[3,-2],[5,1]])disc(c,dx,dy,1.8,color);
+    particle(c,0,0,2.8,color);
+    c.restore();
+  }
+  function guide(c,x,y,x2,y2,color=muted){
+    stroke(c,x,y,x2,y2,color,1.5);
+    arrow(c,x2,y2,Math.atan2(y2-y,x2-x),color,6);
+  }
+  // Each chart reserves a margin for its numbered notes, including on mobile.
+  function note(c,x,y,w,h,anchor,title,body){
+    const p=new Path2D();
+    p.rect(x,y,w,h);
+    inspect.region(c,p,title,body,null,null,anchor);
+  }
   function source(c,t,{q}){
-    text(c,"Pb + O₂",102,23,ion,18);
-    text(c,lang("전하 선별","Charge selection"),318,23);
-    // Ionisation chamber: rotating electrons driven by the microwave field.
-    orbit(c,104,133,81,63,line,2);
-    for(let i=0;i<6;i++)orbit(c,49+i*22,133,11,69,field+"88");
-    wave(c,30,178,52,6,t*1.7,5,field);
-    for(let i=0;i<10;i++){
-      const a=i*2.4+t*.43;
-      const x=104+Math.cos(a)*(31+3*i),y=133+Math.sin(a)*(20+3*i);
-      disc(c,x,y,4,ion);
-      const e=i*7+t*6;
-      disc(c,x+10*Math.cos(e),y+6*Math.sin(e),2.4,amber);
-    }
-    const u=frac(t*.8);
-    particle(c,104,133,7,ion);
-    particle(c,104-u*49,133-u*41,2.8,amber);
-    text(c,lang("ECR · 이온화","ECR ionisation"),105,221);
-    const selected=q-28;
-    branches.forEach((path,i)=>{
-      const color=i===selected?cyan:line;
-      const y=71+62*i;
-      drawRoute(c,path,color,i===selected?2:1.2);
-      if(i===selected){
-        stroke(c,364,y,420,y,cyan,2);
-        arrow(c,420,y,0,cyan,8);
+    text(c,"Pb + O₂  /  ECR",101,22);
+    text(c,lang("분석 자석","Analyser"),276,22);
+    const y=117;
+    // Microwave feed, magnetic confinement coils, chamber and extraction slit.
+    rect(c,23,60,141,114,line);
+    rect(c,32,70,123,94,field,"0f");
+    for(const s of [-1,1]){
+      for(const x of [31,48,124,141])rect(c,x,s<0?47:162,12,25,field,"52");
+      for(const x of [170,189]){
+        const dy=s<0?-45:10;
+        rect(c,x,y+dy,5,35,x===170?ion:muted);
       }
-      const z=frac(.57*t+.18*i)*1.27;
-      if(z<1)particle(c,...path.at(z),4,color);
-      else if(i===selected)particle(c,364+196*(z-1),y,4,cyan);
-      text(c,"+"+(28+i)+"e",321,y-19,i===selected?cyan:muted);
-    });
-    const slit=71+selected*62;
-    stroke(c,364,44,364,slit-11,white,3);
-    stroke(c,364,slit+11,364,222,white,3);
-    text(c,q===29?"→ Linac3":lang("비교용","Comparison"),319,232,cyan);
-    text(c,lang("남은 전자","Electrons left")+"   82 − "+q+" = "+(82-q),220,265,amber,17);
+    }
+    stroke(c,12,95,60,95,line,17);
+    wave(c,9,75,95,5,t*1.2,4,field);
+    for(let k=0;k<4;k++)orbit(c,95,117,53,11+k*9,field+"50");
+    for(let i=0;i<11;i++){
+      const a=t*.8+i*4, x=97+Math.cos(a)*(18+i*3), py=y+Math.sin(a)*(13+i*2);
+      disc(c,x,py,3.5,ion);
+      const phase=frac(t*.85+i*.21), angle=5*i+phase*10;
+      particle(c,x+(7+phase*8)*Math.cos(angle),py+7*Math.sin(angle),1.8,amber);
+    }
+    guide(c,171,95,200,95,cyan);
+    rect(c,211,47,104,139,field,"15");
+    for(let row=0;row<5;row++)for(let j=0;j<4;j++){
+      const x=224+j*25,py=61+row*27;
+      orbit(c,x,py,4,4,field+"85");
+      disc(c,x,py,1,field);
+    }
+    for(const side of [-1,1])rect(c,340,y+(side<0?-70:11),8,59,muted,"56");
+    // A change of analyser field brings a different q onto the exit axis.
+    for(const charge of [28,29,30]){
+      const pass=q===charge, color=pass?cyan:muted;
+      const dy=(q-charge)*27;
+      const at=u=>[118+u*(pass?290:220),y+dy*Math.pow(unit((118+u*(pass?290:220)-206)/132),2)];
+      const points=Array.from({length:40},(_,k)=>at(k/39));
+      traced(c,points,color+"9a",pass?2:1);
+      for(let i=0;i<3;i++){
+        const u=frac(t*.48+i/3+.107*charge);
+        particle(c,...at(u),pass?3.5:2.3,color);
+        if(!pass&&u>.94)orbit(c,340,y+dy,4,4,amber);
+      }
+    }
+    text(c,"+"+q,386,93,cyan,18);
+    guide(c,365,135,415,135,cyan);
+    text(c,lang("마이크로파","Microwaves"),94,205,field);
+    text(c,"Bρ = p / q",288,205,muted);
+    stroke(c,15,225,425,225,line);
+    text(c,"82 p⁺ + "+(82-q)+" e⁻  →  "+chargeName(q),207,253,cyan,18);
   }
 
-  function linac(c,t,{phase,gain}){
-    text(c,lang("RFQ · 집속","RFQ focus"),79,27);
-    text(c,lang("가속 틈","RF gaps"),281,27);
-    for(const d of [-1,1]){
-      traced(c,Array.from({length:117},(_,i)=>[19+i,108+d*(39-i*.20+3*Math.sin(i*.3))]),line,5);
-      for(let i=1;i<tubes.length;i++){
-        const x=tubes[i-1],end=tubes[i]-10;
-        stroke(c,x,108+26*d,end,108+26*d,field,14);
-      }
+  // RFQ: continuous emission converges to a sequence of bunches. In the
+  // drift section only a gap gives a kick. At nominal phase each following
+  // gap takes one equal beat to reach despite the increasing cell length.
+  const cells=[146,170,201,239,284,336,395];
+  function transit(gain){
+    const time=[0], velocity=[24];
+    for(let i=1;i<cells.length;i++){
+      const speed=24+7*(i-1)*gain;
+      velocity[i]=speed;
+      time[i]=time[i-1]+(cells[i]-cells[i-1])/speed;
     }
-    // A train of bunches accelerates as it leaves the RFQ. The slider
-    // probes a single gap, not a recalculation of the whole machine.
-    for(let i=0;i<8;i++){
-      const u=frac(t*.32+i/8),x=18+395*(.5*u+.5*u*u);
-      const spread=clamp(1-(x-18)/120,0,1);
-      for(let j=0;j<6;j++){
-        disc(c,x+(j-2.5)*(1.4+3*spread),108+Math.sin(j*5.2)*(4+19*spread),2.7,cyan);
-      }
-    }
-    for(let i=1;i<tubes.length-1;i++){
-      const x=tubes[i]-5;
-      const a=.5+.5*Math.cos(tau*t*2.56+phase*Math.PI/180);
-      c.fillStyle=amber;
-      c.globalAlpha=.17+.7*a;
-      c.fillRect(x-4,76,8,64);
-      c.globalAlpha=1;
-    }
-    measure(c,170,202,156,muted);
-    measure(c,346,410,156,muted);
-    text(c,lang("속도 증가 → 틈 간격 증가","Faster ions → wider spacing"),220,178,muted);
-    // One-gap gain versus synchronous phase, from -90° to +90°.
-    axis(c,22,230,247);
-    traced(c,Array.from({length:91},(_,i)=>[31+2*i,247-42*Math.sin(i*Math.PI/90)]),field,2);
-    const x=121+phase;
-    stroke(c,x,247,x,247-gain*42,amber,2);
-    particle(c,x,247-gain*42,4,amber);
-    for(const angle of [-90,0,90])text(c,angle+"°",121+angle,268,muted,15);
-    text(c,"φ = "+phase.toFixed(0)+"°",328,220,amber,18);
-    text(c,"ΔK / qV = "+gain.toFixed(2),328,253,cyan,18);
+    return {time,velocity};
   }
-
-  function foil(c,t,{first,initial,final,lost,q}){
-    text(c,"Pb · +"+initial+"e",88,27,ion,19);
-    text(c,first?lang("첫 박막","Foil 1"):lang("두 번째 박막","Foil 2"),220,27);
-    text(c,"Pb · +"+q+"e",353,27,cyan,19);
-    c.setLineDash([5,5]);
-    stroke(c,foilX,51,foilX,171,muted,5);
-    c.setLineDash([]);
-    axis(c,16,424,114);
-    // The second stripper preserves the four-bunch pattern from the PS.
-    const count=first?1:4;
-    for(let i=0;i<count;i++){
-      const u=frac(t*.31-i*.15);
-      const x=18+404*u;
-      const color=x<foilX?ion:cyan;
-      if(first)particle(c,x,114,6,color);
-      else for(let j=-2;j<=2;j++)disc(c,x+4*j,114+4*Math.sin(j*2),3,color);
-      if(u<.5||u>.74||!lost)continue;
-      const a=(u-.5)/.24;
-      for(let j=0;j<Math.ceil(lost/5);j++){
-        const angle=(j%2?1:-1)*(.52+.35*Math.floor(j/2));
-        const dx=68*Math.cos(angle),dy=60*Math.sin(angle);
-        stroke(c,foilX,114,foilX+a*dx,114+a*dy,amber+"55");
-        disc(c,foilX+a*dx,114+a*dy,2.7,amber);
-      }
+  function linac(c,t,{phase,gain,flight}){
+    const y=102, beat=t*1.75;
+    text(c,lang("RFQ · 집속","RFQ focus"),76,20);
+    text(c,lang("가속 틈","RF gaps"),272,20);
+    for(const side of [-1,1]){
+      const edge=Array.from({length:100},(_,i)=>{
+        const u=i/99;
+        return [16+117*u,y+side*(41-27*u+3*Math.sin(u*34))];
+      });
+      traced(c,edge,line,6);
+      traced(c,edge,muted,1);
     }
-    text(c,first?"Linac3":"PS",66,77,muted);
-    text(c,q!==final?lang("비교용","Comparison"):first?"LEIR":"SPS",368,77,muted);
-    text(c,lang("전자 방출","Released")+"  "+lost+" e⁻",220,192,amber);
-    // The electron inventories, unlike the emission trails, are exact.
-    for(const [x,n] of [[92,82-initial],[348,82-q]]){
-      for(let i=0;i<82-initial;i++){
-        disc(c,x+(i%14-6.5)*9,215+Math.floor(i/14)*9,2.8,i<n?amber:rail);
+    for(let i=1;i<cells.length;i++){
+      const a=cells[i-1]+3,b=cells[i]-3;
+      for(const s of [-1,1]){
+        const top=y+s*23-6;
+        rect(c,a,top,b-a,12,field,"85");
+        stroke(c,a+3,top+3,b-3,top+3,field,1.5);
+        stroke(c,(a+b)/2,top+6+s*6,(a+b)/2,top+6+s*14,field,2);
       }
-      text(c,n+" e⁻",x,266,n?white:cyan,18);
+      if(i===2||i===6)measure(c,a-3,b+3,146,muted);
+      if(i===cells.length-1)continue;
+      const gap=cells[i], rf=Math.cos(tau*(beat-flight.time[i])+phase*Math.PI/180);
+      c.save();
+      c.globalAlpha=.15+.75*Math.abs(rf);
+      stroke(c,gap,y-28,gap,y+28,amber,6);
+      c.restore();
+      if(Math.abs(rf)>.12)guide(c,gap-rf*9,54,gap+rf*9,54,amber);
     }
-    stroke(c,176,230,264,230,muted);
-    arrow(c,264,230,0,muted,8);
-    text(c,lang("남은 전자","Electrons left"),220,266,muted);
-  }
-
-  function leir(c,t,{cooling}){
-    const cycle=frac(t/5);
-    const pulses=Math.min(7,1+Math.floor(cycle*10));
-    const capture=clamp((cycle-.68)/.17,0,1);
-    text(c,lang("Linac3 펄스","Linac3 pulses")+"  "+pulses+"/7",116,23);
-    text(c,lang("RF → 2번치","RF → 2 bunches"),335,23,capture?cyan:muted);
-    orbit(c,220,114,151,54,line,2);
-    stroke(c,22,60,220,60,line);
-    arrow(c,96,60,0,cyan,9);
-    if(cycle<.6)particle(c,22+198*frac(cycle*10),60,4,cyan);
-    // In the cooler, ions and electrons travel in the same direction.
-    stroke(c,136,168,304,168,amber+"66",13);
-    for(let i=0;i<15;i++)disc(c,304-frac(t*1.5+i/15)*168,169,2.2,amber);
-    arrow(c,135,168,Math.PI,amber,8);
-    for(let i=0;i<pulses*10;i++){
-      const age=cycle*10-Math.floor(i/10);
-      const angle=t*3+mix((i%10)*tau/10+i*.062,(i%2)*Math.PI+.02*(i%10),capture);
-      const spread=15*Math.sin(i*4)*(1-cooling*clamp(age*.65,0,1));
-      disc(c,220+(151+spread)*Math.cos(angle),114+(54+spread)*Math.sin(angle),2.7,cyan);
-    }
-    text(c,lang("전자 냉각","e⁻ cooling")+" · 2.5 m",220,114,amber,17);
-    // Compare transverse widths at the chosen strength, not beam speed.
-    for(const [x,width] of [[96,1],[344,1-.87*cooling]]){
-      for(let i=0;i<32;i++){
-        const a=i*2.4+t*.5,r=Math.sqrt(i/32);
-        disc(c,x+42*r*Math.cos(a),222+19*r*width*Math.sin(a),2.5,cyan);
-      }
-    }
-    axis(c,162,278,222);
-    text(c,lang("냉각 전","Before"),96,264,muted);
-    text(c,lang("냉각 후","After"),344,264,cyan);
-  }
-
-  function ps(c,t){
-    const step=clamp((frac(t/4)-.12)/.55,0,1);
-    const separation=45*step*step*(3-2*step);
-    text(c,lang("분할 전 · 2번치","Before · 2 bunches"),220,23);
-    axis(c,23,417,93);
-    axis(c,23,417,215);
-    for(const [mid,color] of [[130,cyan],[310,amber]]){
-      // Each daughter carries half the parent area even while overlapping.
-      for(const [base,split] of [[93,0],[215,separation]]){
-        const peaks=Array.from({length:181},(_,j)=>{
-          const x=mid-90+j;
-          const density=d=>Math.exp(-((x-mid-d)**2)/375);
-          return [x,base-24*(density(split)+density(-split))];
-        });
-        c.fillStyle=color+"25";
-        c.beginPath();
-        for(const [x,y] of peaks)c.lineTo(x,y);
-        c.closePath();
-        c.fill();
-        traced(c,peaks,color,2.5);
-      }
-      for(const d of [-1,1]){
-        const x=mid+d*separation;
-        stroke(c,mid,108,x,149,color+"9a");
-        arrow(c,x,149,Math.atan2(41,d*separation),color,7);
-      }
-    }
-    text(c,"h → 2h",220,129,muted);
-    if(step===1){
-      measure(c,85,175,233,cyan);
-      text(c,"100 ns",130,258,cyan);
-    }else text(c,lang("RF 분할","RF split"),130,251,muted);
-    text(c,lang("도착 시간 →","Arrival time →"),326,243,muted);
-    text(c,lang("2 → 4번치","2 → 4 bunches"),326,268);
-  }
-
-  function sps(c,t,{delay}){
-    const a=clamp((frac(t/4)-.12)/.58,0,1);
-    const shift=delay*.94;
-    text(c,lang("이동 중","Shift")+"  "+(delay*a).toFixed(1)+" ns",291,33);
-    // The two input rows slip past each other. Keep the selected final
-    // spacing visible below, even at zero delay or when paused.
-    for(const [row,y,color] of [[0,74,cyan],[1,122,amber]]){
-      text(c,row?"B":"A",24,y,color,18);
-      stroke(c,43,y,414,y,line);
-      for(let j=0;j<4;j++){
-        const x=49+94*j;
-        const now=x+row*shift*a;
-        const target=x+row*shift;
-        const yEnd=202+(row?1:-1)*Math.max(0,7-shift/2);
-        c.setLineDash([3,5]);
-        stroke(c,now,y,target,yEnd,color+"77");
-        c.setLineDash([]);
-        particle(c,now,y,5,color);
-        particle(c,target,yEnd,5,color);
-      }
-    }
-    measure(c,49,143,54,muted);
-    text(c,"100 ns",96,33,muted,15);
-    text(c,lang("재포획 후","After capture")+" · "+delay.toFixed(1)+" ns",220,163,white);
-    const gap=49+shift;
-    measure(c,49,gap,225,amber);
-    measure(c,gap,143,225,cyan);
-    text(c,delay.toFixed(1)+" ns",75,254,amber);
-    text(c,(100-delay).toFixed(1)+" ns",179,254,cyan);
-    text(c,lang("4 + 4 = 8번치","4 + 4 = 8"),348,254);
-  }
-
-  function lhc(c,t,{v,proton,perNucleon}){
-    text(c,lang("주입","Injection"),108,26);
-    text(c,lang("램프 · 궤도 유지","Ramp · fixed orbit"),324,26);
-    for(const [i,d] of [1,-1].entries()){
-      const r=i?59:76,color=i?amber:cyan;
-      const y=141-r*d;
-      const arc=(angle,size)=>disc(c,112+r*Math.cos(angle),141+r*Math.sin(angle),size,color);
-      orbit(c,112,141,r,r,color,1.5);
-      stroke(c,15,y,112,y,color);
-      arrow(c,74,y,0,color,7);
-      arrow(c,112+r,141,d*Math.PI/2,color,7);
-      text(c,i?"TI8":"TI2",36,y-16*d,color);
-      if(filling){
-        const {length,groups,pitch}=filling.beams[i].injections[0];
-        for(let j=0;j<groups;j++)for(let k=0;k<length;k++){
-          const u=frac(t/10-i*.5-(j*pitch+k*filling.stride)/340)*340;
-          if(u<32)disc(c,15+97*u/32,y,2,color);
-          else if(u<192)arc(d*((u-32)*tau/160-Math.PI/2),2);
+    for(let n=-6;n<=Math.ceil(flight.time.at(-1));n++){
+      const age=n+frac(beat);
+      if(age<0){
+        for(let i=0;i<8;i++){
+          const u=(age+5)/5;
+          const x=16+130*u+(i-3.5)*mix(3.4,1.2,ease(u));
+          if(x>13&&x<147)disc(c,x,y+Math.sin(2*i+n*4)*mix(27,3.4,ease(u)),2.3,cyan);
         }
       }else{
-        for(let j=0;j<4;j++){
-          const u=frac(t*.29-i*.5-j*.021);
-          if(u<.17)disc(c,15+97*u/.17,y,4,color);
-          else arc(d*((u-.17)*tau/.83-Math.PI/2),3.7);
-        }
+        const k=flight.time.findIndex(v=>v>age);
+        if(k!==-1)packet(c,cells[k-1]+flight.velocity[k]*(age-flight.time[k-1]),y,cyan,1.05);
       }
     }
-    text(c,filling?"7 × 8":"Pb⁸²⁺",112,141,white,19);
-    text(c,"Bρ = p / q",112,258,muted,18);
-    // Each bar is relative to its own top value. The field follows p
-    // for fixed charge and bending radius, not the ion speed.
-    text(c,"pₚ = "+proton.toFixed(2)+" TeV/c",322,70,cyan,17);
-    for(const [name,y,color] of [["p",107,cyan],["B",139,field]]){
-      text(c,name,230,y,color,18);
-      stroke(c,251,y,410,y,rail,7);
-      stroke(c,251,y,251+159*v,y,color,7);
-    }
-    text(c,"× 82 / 208",324,182,muted);
-    text(c,perNucleon.toFixed(2)+" TeV/c",324,220,cyan,21);
-    text(c,lang("납의 핵자당 운동량","per Pb nucleon"),324,252);
+    text(c,lang("속도 증가 → 틈 간격 증가","Faster ions → longer cells"),213,167,muted,15);
+    axis(c,18,226,253);
+    const points=Array.from({length:81},(_,i)=>[35+i*2.1,253-54*Math.sin(Math.PI*i/80)]);
+    traced(c,points,field,2);
+    const x=119+phase*84/90;
+    stroke(c,x,253,x,253-gain*54,amber,2);
+    particle(c,x,253-gain*54,4,amber);
+    for(const [a,b] of [[35,"−90°"],[119,"0°"],[203,"90°"]])text(c,b,a,272,muted,14);
+    text(c,"φ = "+Math.round(phase)+"°",324,215,amber,19);
+    text(c,"ΔK/qV = "+gain.toFixed(2),324,246,cyan,18);
   }
 
-  function collision(c,t,{b,area},ip){
-    text(c,lang("번치 교차","Bunch crossing")+" · IP"+ip,220,22);
-    stroke(c,18,61,422,61);
-    arrow(c,157,46,0,cyan,9);
-    arrow(c,283,46,Math.PI,amber,9);
-    if(filling){
-      const crossing=filling.crossing(ip);
-      for(const {bunch,local} of crossing.nearby)particle(c,220+local*201,61,4,bunch.beam.color);
-      if(crossing.flash)orbit(c,220,61,5+20*(1-crossing.flash),5+20*(1-crossing.flash),white,2);
+  function foil(c,t,{initial,q,lost,first}){
+    const y=119;
+    text(c,chargeName(initial),83,22,ion,18);
+    text(c,first?lang("박막 1","Foil 1"):lang("박막 2","Foil 2"),220,22);
+    text(c,chargeName(q),349,22,cyan,18);
+    pipe(c,16,424,y,12);
+    const sheet=[[227,42],[236,42],[213,194],[204,194]];
+    traced(c,sheet,field,1.6,true);
+    c.fillStyle=field+"55"; c.fill();
+    for(let i=0;i<18;i++)stroke(c,227-i*1.3,44+i*8.3,235-i*1.3,48+i*8.3,field,1);
+    // Magnified electron inventory. These rings are counters, not orbitals.
+    for(const [x,charge,color] of [[86,initial,ion],[354,q,cyan]]){
+      const count=82-charge;
+      orbit(c,x,72,36,26,line);
+      for(let k=0;k<count;k++){
+        const radius=k<21?17:25, a=t*.5+tau*(k<21?k/21:(k-21)/32);
+        disc(c,x+radius*1.35*Math.cos(a),72+radius*Math.sin(a),1.85,amber);
+      }
+      particle(c,x,72,7,color);
+      stroke(c,x,98,x,106,muted);
+      text(c,count+" e⁻",x,155,amber);
+    }
+    for(let j=0;j<4;j++){
+      const u=frac(t*.32+j*.25), x=16+408*u;
+      packet(c,x,y,x<220?ion:cyan);
+      if(u<.5||u>.74||!lost)continue;
+      const e=(u-.5)/.24;
+      c.save(); c.globalAlpha=1-e*e;
+      for(let k=0;k<lost;k++){
+        const d=k%2?-1:1, a=k*2.4;
+        const dx=48+Math.cos(a)*54,dy=d*(30+37*(1+Math.sin(a))*.5);
+        stroke(c,220+dx*e*.78,y+dy*e*.78,220+dx*e,y+dy*e,amber+"88");
+        disc(c,220+dx*e,y+dy*e,1.75,amber);
+      }
+      c.restore();
+    }
+    text(c,lang("제거 ","Lost ")+lost+" e⁻",220,212,amber,17);
+    text(c,lang("자기 강성","Rigidity")+"   Bρ₂ / Bρ₁ = "+(initial/q).toFixed(3),214,257,white);
+    stroke(c,42,235,398,235,line,3);
+    stroke(c,42,235,42+356*initial/q,235,cyan,3);
+  }
+
+  // A race track with two straight sections of equal length. The cooler
+  // follows exactly the same arc-length clock as the co-propagating ions.
+  const straight=218, radius=50, perimeter=2*(straight+Math.PI*radius);
+  function track(turn,dy=0){
+    const a=frac(turn)*perimeter, r=radius+dy;
+    if(a<straight)return [111+a,110-r];
+    if(a<perimeter/2){
+      const angle=(a-straight)/radius-Math.PI/2;
+      return [329+r*Math.cos(angle),110+r*Math.sin(angle)];
+    }
+    if(a<perimeter/2+straight)return [329-(a-perimeter/2),110+r];
+    const angle=(a-perimeter/2-straight)/radius+Math.PI/2;
+    return [111+r*Math.cos(angle),110+r*Math.sin(angle)];
+  }
+  function leirState(t,cooling){
+    const now=cycle(t,9);
+    const capture=ramp(now,5.05,6.55);
+    const energy=ramp(now,6.55,8.6);
+    // Integral of smoothstep: continuous position and velocity through the ramp.
+    const u=unit((now-6.55)/2.05);
+    const extra=2.05*(u**3-.5*u**4)+Math.max(0,now-8.6);
+    const turn=now*.31+extra*.29;
+    const width=1-.89*cooling*ramp(now,.4,5);
+    return {now,turn,width,capture,energy,pulses:Math.min(7,Math.floor(now/.7))};
+  }
+  // Use the same injection offset and nearest RF bucket on both canvases.
+  function leirPosition(turn,capture,j,age,i){
+    const start=-(j+1)*.7*.31+Math.min(age*.46,1)*(i/16-.5)*.8;
+    const bucket=Math.round(start*2)*.5;
+    return turn+mix(start,bucket+.009*Math.sin(i*5+j),capture);
+  }
+  function leir(c,t,{cooling}){
+    const {now,turn,capture,energy,pulses,width}=leirState(t,cooling);
+    text(c,"Linac3  "+pulses+"/7",85,20);
+    text(c,now<5.05?lang("축적","Accumulation"):now<6.55?lang("RF 포획","RF capture"):lang("가속","Ramp"),308,20,white);
+    const loop=Array.from({length:161},(_,i)=>track(i/160));
+    traced(c,loop,rail,18);
+    for(const d of [-10,10])traced(c,loop.map((_,i)=>track(i/160,d)),line,1.3);
+    for(const side of [-1,1]){
+      for(const i of [-1,0,1]){
+        c.save();c.translate(side<0?111:329,110);
+        c.rotate(i*.61);
+        rect(c,side*50-8,-11,16,22,field,"44");
+        c.restore();
+      }
+    }
+    stroke(c,12,60,111,60,line,2);
+    guide(c,73,47,108,47);
+    // Count a pulse on arrival, not on launch.
+    if(pulses<7)packet(c,mix(12,111,now/.7-pulses),60,cyan);
+    coil(c,241,60,60,9,capture?amber:field);
+    text(c,"RF",270,91,capture?amber:muted,14);
+    for(const x of [128,171,214,257])coil(c,x,160,38,7,field);
+    traced(c,[[327,187],[300,160],[135,160],[108,187]],amber+"90",1.5);
+    // Electron beam enters and leaves via the angled solenoids.
+    for(let i=0;i<17;i++){
+      const a=frac(turn*perimeter/210+i/17);
+      const x=322-210*a;
+      const y=160+Math.max(0,Math.abs(x-217)-82);
+      disc(c,x,y+4*Math.sin(i*7),2,amber);
+    }
+    guide(c,243,187,197,187,amber);
+    text(c,"e⁻",167,188,amber,14);
+    for(let j=0;j<pulses;j++){
+      const age=now-.7*(j+1);
+      const spread=13*(1-.89*cooling*ramp(age,0,2));
+      for(let i=0;i<16;i++){
+        const u=leirPosition(turn,capture,j,age,i);
+        disc(c,...track(u,spread*Math.sin(i*9+j*17)),2.35,cyan);
+      }
+    }
+    text(c,now<6.55?lang("전자 냉각","Cooling"):(4.2+67.8*energy).toFixed(1)+" MeV/u",203,115,cyan);
+    // Transverse distribution before/after cooling.
+    for(const [x,w] of [[84,1],[359,width]]){
+      stroke(c,x-52,241,x+52,241,line);
+      stroke(c,x,211,x,271,line);
+      orbit(c,x,241,44*w,26*w,muted);
+      for(let i=1;i<48;i++){
+        const a=i*2.4+t*.36, r=w*Math.sqrt(i/48);
+        disc(c,x+41*r*Math.cos(a),241+24*r*Math.sin(a),1.7,cyan);
+      }
+    }
+    guide(c,157,228,278,228,cyan);
+    text(c,lang("빔 폭","Spread")+" ×"+width.toFixed(2),218,253,muted,15);
+  }
+
+  function psState(t){
+    const now=cycle(t,7);
+    return {now,split:ramp(now,1.45,4.3),energy:ramp(now,.3,5.9)};
+  }
+  function ps(c,t){
+    const {now,split,energy}=psState(t);
+    text(c,lang("RF 전압","RF voltage"),82,19);
+    text(c,(.072+5.828*energy).toFixed(2)+" GeV/u",286,19,cyan);
+    // Two RF harmonics, with the second mode steadily replacing the first.
+    const wells=[], profile=[];
+    for(let x=32;x<=408;x++){
+      const a=tau*(x-126)/188;
+      const potential=(1-split)*Math.cos(a)-split*Math.cos(2*a);
+      wells.push([x,123+32*potential]);
+      let sum=0;
+      for(const m of [126,314])for(const s of [-1,1]){
+        const z=(x-m-s*47*split)/mix(21,13,split);
+        sum+=Math.exp(-.5*z*z)*10.5/mix(21,13,split);
+      }
+      profile.push([x,246-36*sum]);
+    }
+    axis(c,22,55,59);
+    stroke(c,32,59,408,59,line);
+    traced(c,wells.map(([x,y],i)=>[x,59+(wells[Math.min(376,i+1)][1]-y)*9]),field,1.8);
+    traced(c,wells,muted,2);
+    for(const m of [126,314]){
+      for(const s of [-1,1])for(let k=0;k<32;k++){
+        const a=k*2.4+now*2.3,r=Math.sqrt((k+1)/32);
+        const d=mix(42,19,split)*r*Math.cos(a);
+        const x=m+s*47*split+d;
+        const base=wells[Math.round(x)-32][1];
+        disc(c,x,base-3-22*(1+r*Math.sin(a))*.58,2,s===1?cyan:ion);
+      }
+    }
+    text(c,lang("번치 분할","Split")+"   2 → 4",216,185,white,16);
+    axis(c,25,420,246);
+    traced(c,profile,cyan,2);
+    c.fillStyle=cyan+"24";c.fill();
+    if(split>.96){
+      measure(c,79,173,260,amber);
+      text(c,"100 ns",126,275,amber,14);
+    }
+    text(c,lang("도착 시간","Arrival time"),333,267,muted,14);
+  }
+
+  function spsState(t,delay){
+    const now=cycle(t,8);
+    const slip=ramp(now,1.1,4.05), merge=ramp(now,4.1,5.35);
+    return {now,slip,merge,shift:delay*slip,energy:ramp(now,5.35,7.6)};
+  }
+  function sps(c,t,{delay}){
+    const {now,shift,merge,energy}=spsState(t,delay);
+    const ready=delay===50, pitch=88, offset=shift*pitch/100;
+    const moving=merge>0&&merge<1;
+    const action=ready?lang("RF 재포획","RF recapture"):lang("간격 비교","Compare gaps");
+    text(c,moving?action:lang("두 번치 열","Two trains"),92,20);
+    text(c,"Δt = "+shift.toFixed(1)+" ns",294,20,amber);
+    for(const [i,color] of [cyan,amber].entries()){
+      const y=63+i*42;
+      stroke(c,46,y,406,y,line);
+      text(c,i?"B":"A",24,y,color);
+      for(let j=0;j<4;j++){
+        const x=64+j*pitch+i*offset;
+        const gx=64+j*pitch+i*pitch/2;
+        orbit(c,gx,199,10,15,line);
+        c.setLineDash([3,4]);
+        stroke(c,x,y,x,199,color+"69",1);
+        c.setLineDash([]);
+        // The top row retains the input positions, not a second set of ions.
+        if(merge>0)orbit(c,x,y,9,5,color+"80");
+        const split=(i?1:-1)*unit(1-offset/20)*6;
+        packet(c,x,mix(y,199+split,merge),color);
+      }
+    }
+    measure(c,64,152,43,muted);
+    text(c,"100 ns",216,44,muted,14);
+    const title=merge===0?lang("상대 위상 이동","Phase slip"):
+      !ready?lang("미정렬 · 포획 전","Misaligned · no capture"):
+      lang("가속","Ramp")+"  "+(5.9+170.6*energy).toFixed(1)+" GeV/u";
+    if(!moving)text(c,title,216,151,white);
+    axis(c,25,415,199);
+    measure(c,64,64+offset,226,amber);
+    measure(c,64+offset,152,226,cyan);
+    text(c,shift.toFixed(1)+" / "+(100-shift).toFixed(1)+" ns",111,254,muted,15);
+    text(c,merge===1&&ready?lang("8번치 · 50 ns","8 @ 50 ns"):lang("4 + 4 입력","4 + 4 in"),312,254,merge===1&&ready?cyan:muted,15);
+  }
+
+  function stationView(c,t,station){
+    const rf=station.id===4;
+    const f=frac(t/3), y=143;
+    text(c,rf?lang("가속 공동","RF cavity"):lang("콜리메이터","Collimator"),220,26);
+    stroke(c,22,y,414,y,line);
+    arrow(c,414,y,0,cyan,8);
+    if(rf){
+      // The bunch crosses the gap near the positive field maximum.
+      for(const side of [-1,1]){
+        const h=side*52;
+        traced(c,[[38,y+h],[153,y+h],[175,y+1.55*h],[265,y+1.55*h],[287,y+h],[402,y+h]],muted,3);
+      }
+      const e=Math.cos(tau*(f-.5)),dx=47*e;
+      for(const row of [-1,1]){
+        const a=y+row*44;
+        stroke(c,220-dx,a,220+dx,a,amber,2);
+        if(Math.abs(dx)>4)arrow(c,220+dx,a,e<0?Math.PI:0,amber,7);
+      }
+      for(let i=-2;i<=2;i++)particle(c,35+370*f+7*i,y,3,cyan);
+      const energy=clamp((f-.36)/.28,0,1);
+      text(c,lang("에너지","Energy"),99,250,white,16,"right");
+      stroke(c,122,250,379,250,line,7);
+      stroke(c,122,250,232+147*energy,250,cyan,7);
     }else{
-      const f=frac(t/4);
-      for(const d of [-1,1])for(const o of offsets){
-        const x=220+d*460*(frac(f-o+.5)-.5);
-        particle(c,x,61,4,d===1?cyan:amber);
-      }
-      const age=Math.min(...offsets.map(o=>frac(f-o)));
-      if(age<.06)orbit(c,220,61,5+age*430,5+age*430,white,2);
-    }
-    // Transverse projection of *one* pair, not a collision probability.
-    const R=56, y=188, distance=R*b;
-    for(const d of [-1,1]){
-      const x=220+d*distance/2,color=d===1?amber:cyan;
-      orbit(c,x,y,R,R,color,1.8);
-      for(let i=0;i<208;i++){
-        const a=i*2.4,r=R*Math.sqrt((i+.5)/208);
-        const dx=r*Math.cos(a),dy=r*Math.sin(a);
-        const overlap=Math.hypot(dx+d*distance,dy)<R;
-        disc(c,x+dx,y+dy,overlap?2:1.7,overlap?white:color);
-      }
-      c.setLineDash([3,4]);
-      stroke(c,x,119,x,y,muted);
-      c.setLineDash([]);
-      disc(c,x,y,5,surface);
-      disc(c,x,y,3,white);
-    }
-    text(c,"b / R = "+b.toFixed(2),220,99);
-    measure(c,220-distance/2,220+distance/2,118,white);
-    text(c,lang("겹친 면적 ","Overlap ")+area.toFixed(1)+"%",220,267);
-  }
-
-  // For CMS the gate models one published HLT condition after L1
-  // acceptance. Failing it stops only this path, not other triggers.
-  function pipeline(c,t,y,labels,accepted=true){
-    const dx=352/(labels.length-1);
-    const x=44+352*frac(t/5);
-    for(let i=0;i<labels.length;i++){
-      const px=44+i*dx;
-      const color=x>=px?cyan:muted;
-      if(!accepted&&i===labels.length-1){
-        text(c,"×",px-dx/2,y,amber,23);
-        text(c,labels[i],px,y+28,muted,16);
-        orbit(c,px,y,5,5,line,2);
-        continue;
-      }
-      if(i){
-        stroke(c,px-dx+8,y,px-11,y,line,2);
-        arrow(c,px-10,y,0,muted,6);
-      }
-      orbit(c,px,y,5,5,color,2);
-      text(c,labels[i],px,y+28,white,16);
-    }
-    if(accepted||x<396-dx)particle(c,x,y,4,cyan);
-  }
-
-  function cmsReadout(c,t,{inputs,match}){
-    text(c,lang("L1 승인 후 · 단일 경로","After L1 accept · one path"),220,20);
-    pipeline(c,t,62,["L1",lang("판독","Read"),lang("조립","Build"),"HLT",lang("저장","Store")],match);
-    // Fragments from one crossing merge at the event builder.
-    for(const d of [-1,1]){
-      const f=frac(t/5);
-      const y=62+16*d;
-      traced(c,[[132,62],[149,y],[197,y],[220,62]],line);
-      if(f>.25&&f<.5){
-        const x=44+352*f;
-        disc(c,x,62+16*d*Math.min(1,(x-132)/17,(220-x)/23),3,cyan);
-      }
-    }
-    stroke(c,16,119,424,119);
-    text(c,lang("최소 편향 조건","Minimum bias")+" · PbPb 2023",220,141,white);
-    ["HF−","HF+","ZDC ≥ 1 n"].forEach((name,i)=>{
-      const y=179+38*i, color=inputs[i]?cyan:muted;
-      text(c,name,112,y,color,17,"right");
-      const path=[[130,y],[223,y],[260,217]];
-      traced(c,path,color,inputs[i]?2:1);
-      if(inputs[i])particle(c,130+93*frac(t/2),y,3,color);
-      else text(c,"×",146,y,amber,24);
-    });
-    const color=match?cyan:amber;
-    stroke(c,260,217,333,217,color,2);
-    disc(c,260,217,25,surface);
-    orbit(c,260,217,25,25,color,1.8);
-    text(c,"AND",260,217,white,17);
-    text(c,match?lang("통과","Pass"):lang("불충족","No match"),376,217,color,16);
-  }
-
-  function trigger(c,t,state,ip){
-    if(ip===5)return cmsReadout(c,t,state);
-    if(ip===1){
-      text(c,lang("L1 · 후보 방향","L1 · Candidate direction"),220,21);
-      for(let i=0;i<=10;i++)stroke(c,34+22*i,49,34+22*i,181);
-      for(let i=0;i<=6;i++)stroke(c,34,49+22*i,254,49+22*i);
-      for(const [x,y] of [[2,4],[4,2],[7,4],[1,1],[9,3],[6,1],[7,1],[6,2]]){
-        disc(c,45+22*x,60+22*y,x>=6&&y<=2?6:3,x>=6&&y<=2?amber:muted);
-      }
-      const box=[[166,71],[210,71],[210,115],[166,115],[166,71]];
-      traced(c,box,cyan,2);
-      traced(c,[[210,71],[328,64],[385,64]],line);
-      traced(c,[[210,115],[328,159],[385,159]],line);
-      text(c,"RoI",357,112,cyan,21);
-      const f=frac(t/5)*4, i=Math.floor(f);
-      particle(c,mix(box[i][0],box[i+1][0],f-i),mix(box[i][1],box[i+1][1],f-i),4,cyan);
-      pipeline(c,t,230,["L1",lang("판독","Readout"),"HLT",lang("저장","Store")]);
-    }else if(ip===8){
-      text(c,lang("신호로부터 궤적 재구성","From hits to tracks"),220,21);
-      for(let i=0;i<7;i++)stroke(c,58+i*54,52,58+i*54,184);
+      // One representative halo particle is intercepted by a jaw.
       for(const d of [-1,1]){
-        const hits=Array.from({length:7},(_,i)=>[58+i*54,108+d*(5+i*4+i*i*.85)]);
-        const color=d===1?amber:cyan;
-        traced(c,hits,color,1.6);
-        const f=frac(t/3)*6, i=Math.floor(f);
-        for(const [x,y] of hits)disc(c,x,y,4,color);
-        particle(c,58+54*f,mix(hits[i][1],hits[i+1][1],f-i),4,white);
+        stroke(c,188,y+d*47,253,y+d*47,muted,27);
+        const v=Math.min(1,f*2.5);
+        stroke(c,28,y+d*52,175,y+d*43,amber,1);
+        if(v<1)particle(c,28+147*v,y+d*(52-9*v),3,amber);
+        else if(f<.68)orbit(c,175,y+d*43,6+36*(f-.4),6+36*(f-.4),amber,2);
       }
-      text(c,"GPU",44,202,cyan);
-      text(c,"CPU",279,202,cyan);
-      pipeline(c,t,230,["HLT1",lang("버퍼","Buffer"),"HLT2",lang("저장","Store")]);
-    }else{
-      text(c,lang("TPC · 연속 판독","TPC · Continuous readout"),220,21);
-      // Two abstract readout channels. Time frames cut the stream,
-      // not the individual pulse groups or nuclear interactions.
-      const x=37+366*frac(t/6);
-      for(const [row,color] of [[0,cyan],[1,amber]]){
-        const y=82+41*row;
-        stroke(c,37,y,403,y,line);
-        for(let i=0;i<60;i++){
-          const px=43+i*6;
-          const group=(i+row*14)%23;
-          if(group<5||group===12||group>18)continue;
-          disc(c,px,y,3,px<=x?color:muted);
-        }
-      }
-      for(let j=0;j<=3;j++){
-        const left=37+j*122;
-        stroke(c,left,50,left,178,muted);
-        if(j<3)text(c,"T"+(j+1),left+61,165,muted);
-      }
-      stroke(c,x,48,x,147,white,2);
-      axis(c,37,410,188);
-      text(c,"t",420,188,muted);
-      pipeline(c,t,230,["TPC","GPU",lang("압축","Compress"),lang("디스크","Disk")]);
+      for(let i=0;i<22;i++)disc(c,26+375*frac(f+i/22),y+7*Math.sin(7*i),3.5,cyan);
+      text(c,lang("빔 가장자리","Beam halo"),88,66,amber);
+      text(c,lang("통과한 빔","Beam core"),343,181,cyan);
+      text(c,lang("중심부는 틈을 통과합니다","The core passes through the gap"),220,250);
     }
+    inspect.box(c,15,15,410,253,station.title,station.note);
   }
 
-  function dump(c,t,{protection}){
-    // The train is drawn against arrival time. A single synchronous dump
-    // is replayed slowly, with both transverse planes flattened below.
-    const cycle=frac(t/7);
-    text(c,protection?lang("빔 허가 해제","Permit removed"):lang("정상 운전 종료","End of fill"),21,21,white,16,"left");
-    text(c,lang("추출 키커 자기장","Kicker field"),415,21,amber,16,"right");
-    for(const x of [150,284])stroke(c,x,45,x,121,line);
-    measure(c,150,284,54,cyan);
-    text(c,"3 µs",217,40,cyan,17);
-    axis(c,18,406,113);
-    text(c,"t",418,113);
-    for(const start of [26,300])for(let i=0;i<8;i++){
-      disc(c,start+14*i,102,4,cyan);
+
+  // The slider supplies a ramp target. Field and momentum rise together;
+  // the advance per turn does not scale with the (large) energy gain.
+  const injection=0.450;
+  function lhcState(t,target){
+    const now=cycle(t,12);
+    const u=ramp(now,4,10);
+    const p=mix(injection,target,u);
+    return {now,p,fieldFraction:p/6.8,perNucleon:p*82/208};
+  }
+  function injectionAge(now,i,j){
+    return now-(1.22+i*1.55+j*.16);
+  }
+  function lhc(c,t,{proton,station}){
+    if(station)return stationView(c,t,station);
+    const {now,p,fieldFraction,perNucleon}=lhcState(t,proton);
+    const x=115,y=137;
+    text(c,now<4?lang("순차 주입","Injection"):now<10&&proton>injection?lang("가속","Ramp"):lang("궤도 유지","Coasting"),107,20);
+    text(c,"Bρ = p / q",318,20);
+    for(const [i,d] of [1,-1].entries()){
+      const r=i?66:80, color=i?amber:cyan;
+      const entry=y-d*r;
+      pipe(c,15,x,entry,4);
+      orbit(c,x,y,r,r,line,1.6);
+      text(c,i?"TI8":"TI2",38,entry-16*d,color,14);
+      arrow(c,88,entry,0,color,6);
+      for(let j=0;j<8;j++){
+        const a=(j+.5)*tau/8;
+        c.save();c.translate(x,y);c.rotate(a);
+        c.globalAlpha=.28+.72*fieldFraction;
+        rect(c,r-4,-14,8,28,field,"88");
+        c.restore();
+      }
+      for(let j=0;j<4;j++){
+        const age=injectionAge(now,i,j);
+        if(age< -1.1)continue;
+        if(age<0)particle(c,mix(15,x,1+age/1.1),entry,3.3,color);
+        else{
+          const a=d*(tau*age*turnsPerSecond-Math.PI/2);
+          particle(c,x+r*Math.cos(a),y+r*Math.sin(a),3.4,color);
+        }
+      }
+      arrow(c,x+r,y,d*Math.PI/2,color,6);
     }
-    const fieldProfile=[[20,92],[150,92],[273,70],[412,70]];
-    traced(c,fieldProfile,amber,2);
-    const cursor=20+392*Math.min(1,cycle/.47);
-    stroke(c,cursor,61,cursor,117,white);
-    text(c,lang("빈 구간","Abort gap"),217,133,cyan,16);
-    stroke(c,16,154,424,154);
-    const path=[[18,237],[85,237],[163,207],[240,177],[298,177]];
-    stroke(c,18,237,287,237,rail,3);
-    text(c,lang("순환 궤도","Ring"),218,257,muted,16);
-    traced(c,path,cyan,2);
-    arrow(c,298,177,0,cyan,8);
+    for(const s of [-1,1])rect(c,x+73*s-13,y-8,26,16,amber,"48");
+    text(c,"RF",x,y-16,amber);
+    text(c,"ρ = const",x,y+12,muted,14);
+    // The gap in a dipole grows brighter, not wider.
+    pipe(c,228,412,92,13);
+    coil(c,242,92,151,20,field);
+    for(let j=0;j<7;j++){
+      const bx=254+21*j;
+      c.save();c.globalAlpha=.24+.76*fieldFraction;
+      orbit(c,bx,92,7,7,field);
+      disc(c,bx,92,1+2*fieldFraction,field);
+      c.restore();
+    }
+    text(c,"B / Bₘₐₓ  "+Math.round(fieldFraction*100)+"%",319,143,field,15);
+    for(const [i,color] of [field,cyan].entries()){
+      const base=173+36*i;
+      text(c,i?"pₚ":"B",235,base,color);
+      stroke(c,256,base,399,base,line,4);
+      stroke(c,256,base,256+143*fieldFraction,base,color,5);
+    }
+    text(c,"pₚ = "+p.toFixed(3)+" TeV/c",116,249,white,15);
+    text(c,"p/A = "+perNucleon.toFixed(3),322,249,cyan,16);
+    text(c,"× 82/208",276,273,muted,14);
+    text(c,"TeV/c",376,273,cyan,14);
+  }
+
+  // Four sparse example trains around the ring. Each sector has the same
+  // clock, but odd IP offsets see the other half of the pattern.
+  function crossing(t,ip){
+    if(filling)return filling.crossing(ip);
+    const period=2*sectorTime;
+    const u=frac((t/sectorTime-(ip-1))/2)*2;
+    const nearby=[];
+    let flash=0;
+    for(const offset of slots){
+      const dt=(frac((u-offset+1)/2)*2-1)*sectorTime;
+      if(Math.abs(dt)<period*.34){
+        for(const beam of injectionSites)nearby.push({bunch:{beam},local:beam.direction*dt/(period*.34)});
+      }
+      if(dt>=0)flash=Math.max(flash,1-dt/.22);
+    }
+    return {nearby,flash};
+  }
+
+  // Keep the shared cross sections intact; the PbPb palette can change in place.
+  const sections=new Map(Object.values(collisionExperiments).map(e=>{
+    const layers=e.layers.map(layer=>{
+      const role=Object.keys(ink).find(key=>ink[key]===layer.color);
+      return {...layer,get color(){return ink[role]??layer.color;}};
+    });
+    return [e.ip,{...e,layers}];
+  }));
+  function collision(c,t,{b,area},ip){
+    const experiment=sections.get(ip);
+    const {nearby,flash}=crossing(t,ip);
+    const x0=22, w=396, axisY=90;
+    const mid=x0+w*experiment.origin/640;
+    text(c,"IP"+ip+"  /  "+experiment.name,214,17,white,17);
+    c.save();
+    c.translate(x0,axisY);
+    c.scale(w/640,.52);
+    c.translate(0,-125);
+    drawLongitudinalLayers(c,experiment);
+    c.restore();
+    const yAt=(x,d)=>axisY+d*clamp((x-mid)*.088,-14,14);
+    for(const beam of injectionSites){
+      const d=beam.direction;
+      for(const s of [-1,1]){
+        const path=Array.from({length:60},(_,i)=>{
+          const x=x0+i*w/59;
+          return [x,yAt(x,d)+s*3];
+        });
+        traced(c,path,beam.color+"80",.95);
+      }
+      const x=d>0?37:403;
+      arrow(c,x,yAt(x,d),d>0?0:Math.PI,beam.color,7);
+    }
+    for(const {bunch,local} of nearby){
+      const x=mid+local*w;
+      if(x<x0||x>x0+w)continue;
+      packet(c,x,yAt(x,bunch.beam.direction),bunch.beam.color,.8);
+    }
+    if(flash>0){
+      c.save();c.globalAlpha=flash;
+      orbit(c,mid,axisY,6+19*(1-flash),6+19*(1-flash),white,1.5);
+      particle(c,mid,axisY,4,white);
+      c.restore();
+    }
+    text(c,"B1 →",48,144,cyan,14);
+    text(c,"← B2",383,144,amber,14);
+    text(c,flash?lang("번치 교차","Crossing"):nearby.length?lang("번치 통과","In transit"):lang("빈 구간","Gap"),222,158,flash?white:muted,14);
+    stroke(c,19,176,421,176,line);
+    // Independent transverse geometry: an overlap is not a triggered event.
+    const r=37, dx=b*r/2, center=119, y=233;
+    for(const [sign,color] of [[-1,cyan],[1,amber]]){
+      const x=center+sign*dx;
+      orbit(c,x,y,r,r,color,1.5);
+      c.fillStyle=color+"18"; c.fill();
+      for(let i=0;i<208;i++){
+        const a=i*2.4, dist=(r-1.3)*Math.sqrt(i/208);
+        const px=x+dist*Math.cos(a), py=y+dist*Math.sin(a);
+        const shared=Math.hypot(px-center+sign*dx,py-y)<r;
+        disc(c,px,py,shared?1.57:1.28,shared?white:color+"bd");
+      }
+      stroke(c,x,191,x,y,muted,1);
+      particle(c,x,y,2.6,color);
+    }
+    measure(c,center-dx,center+dx,190,white);
+    text(c,"b / R = "+b.toFixed(2),303,214,white,16);
+    text(c,lang("겹침 ","Overlap ")+area.toFixed(1)+"%",303,246,cyan,17);
+  }
+
+  // A single abort, slowed to show the empty gap BEFORE the first kick.
+  const dumpCount=18;
+  function dumpState(t){
+    const now=cycle(t,8.8);
+    const field=ramp(now,1.5,2.95);
+    return {now,field,age:j=>now-3.12-j*.17};
+  }
+  function dump(c,t,{protection}){
+    const {now,field:strength,age}=dumpState(t);
+    text(c,protection?lang("허가 해제","Interlock"):lang("운전 종료","End of fill"),90,18);
+    text(c,lang("키커 자기장","Kicker field"),310,18,amber);
+    const x=u=>18+Math.min(4.55,u)*88;
+    measure(c,x(1.5),x(3.12),36,cyan);
+    text(c,"3 µs",192,54,cyan,14);
+    for(let j=0;j<8;j++){
+      for(const start of [.1,3.12])disc(c,x(start+.17*j),94,3.2,cyan);
+    }
+    axis(c,17,423,105);
+    const linePoints=Array.from({length:90},(_,i)=>[x(i*.05),82-33*ramp(i*.05,1.5,2.95)]);
+    traced(c,linePoints,amber,2);
+    stroke(c,x(now),47,x(now),108,white);
+    particle(c,x(now),82-33*strength,3.6,amber);
+    text(c,now<1.5?lang("순환","Circulating"):now<3.12?lang("빈 구간 · 상승","Abort gap · rise"):age(dumpCount-1)<1.65?lang("P6 추출","P6 extraction"):lang("흡수 완료","Absorbed"),200,126,white,15);
+    const path=[[14,225],[75,225],[155,207],[238,171],[304,171]];
+    pipe(c,14,280,225,4);
+    traced(c,path,line,9);
+    traced(c,path,cyan,1.4);
     for(const [i,name] of ["MKD","MSD","MKB"].entries()){
       const [x,y]=path[i+1];
-      stroke(c,x-8,y,x+8,y,cyan,9);
-      text(c,name,x,y+(i===2?24:-23),white,16);
+      coil(c,x-19,y,38,9,i?field:amber);
+      text(c,name,x,y+(i===1?-33:35),white,15);
     }
-    const progress=clamp((cycle-.32)/.4,0,1);
-    for(let j=0;j<5;j++){
-      const u=(progress*1.3-j*.07)*4;
-      if(u<0||u>=4)continue;
-      const i=Math.floor(u);
-      particle(c,mix(path[i][0],path[i+1][0],u-i),mix(path[i][1],path[i+1][1],u-i),4,white);
+    for(const r of [51,46,34,21,8])orbit(c,361,203,r,r,r>40?muted:line,r===46?3:1);
+    text(c,"TDE",361,271);
+    // Dilution pattern in the transverse plane, not a literal trajectory.
+    const spot=j=>{
+      const r=40-19*j/dumpCount,a=2.7+j*.6;
+      return [361+r*Math.cos(a),203+r*Math.sin(a)];
+    };
+    const paint=[];
+    for(let j=0;j<dumpCount;j++){
+      const f=age(j);
+      if(f<-.38)continue;
+      if(f>=1.65){
+        paint.push(spot(j));
+        disc(c,...spot(j),7,amber+"60");
+        particle(c,...spot(j),3,amber);
+      }else{
+        const u=(f+.38)/.38;
+        if(f<0)particle(c,mix(14,75,u),225,3.5,cyan);
+        else{
+          const nodes=[...path.slice(1),spot(j)], seg=f/1.65*4;
+          const k=Math.floor(seg);
+          const p=nodes[k].map((v,i)=>mix(v,nodes[k+1][i],seg-k));
+          particle(c,...p,3.4,cyan);
+        }
+      }
     }
-    orbit(c,363,210,48,48,muted,2);
-    // Illustrate spread only, not the magnet waveform or energy density.
-    const sweep=clamp((cycle-.62)/.3,0,1);
-    for(let i=0;i<62;i++){
-      const f=i/62, a=2.35*tau*f, r=10+30*f;
-      const x=363+r*Math.cos(a), y=210+r*Math.sin(a);
-      disc(c,x,y,2,f<sweep?amber:line);
-      if(sweep>0&&Math.floor(sweep*62)===i)particle(c,x,y,4,white);
-    }
-    text(c,lang("TDE 정면","TDE face"),363,275,white,16);
+    if(paint.length>1)traced(c,paint,amber,1.3);
+    if(now<1.5)for(let j=0;j<4;j++)particle(c,14+261*frac(now*.75+j*.25),225,3,cyan);
   }
 
-  const views={trigger,dump,source,linac,foil,leir,ps,strip:foil,sps,lhc,ip:collision};
+  function register(c,id,state,ip){
+    const s=ions.find(v=>v.id===id);
+    function part(x,y,w,h,ax,ay,name,info){
+      note(c,x,y,w,h,[ax,ay],name,typeof info==="number"?s.notes[info]:info);
+    }
+    switch(id){
+      case "source":
+        part(6,5,190,211,198,39,"ECR",0);
+        part(200,5,235,211,416,39,"Bρ",1);
+        part(8,219,424,65,416,248,"Pb²⁹⁺",2);
+        break;
+      case "linac":
+        part(5,5,130,139,124,42,"RFQ",2);
+        part(136,5,290,146,414,42,lang("드리프트 튜브","Drift tubes"),1);
+        part(12,154,416,130,414,170,"ΔK / qV",0);
+        break;
+      case "foil":
+      case "strip":
+        part(8,5,126,178,145,43,"Pb +"+state.initial,0);
+        part(141,10,145,208,269,42,lang("전자 이탈","Electron loss"),state.first?2:1);
+        part(295,8,135,185,418,43,lang("출구 전하","Exit charge"),state.first?1:2);
+        part(8,223,425,58,417,257,"Bρ",lang("박막을 통과할 때 운동량은 거의 그대로지만, 전자를 잃을수록 전하가 커져 같은 자기장에서도 더 많이 휩니다.","The momentum barely changes. Losing electrons raises the charge, so the same field bends the beam more."));
+        break;
+      case "leir":
+        part(11,6,193,78,191,24,"Linac3",s.intro);
+        part(221,4,204,86,406,28,lang("RF 포획","RF capture"),2);
+        part(24,92,390,111,407,151,lang("전자 냉각","Cooling"),0);
+        part(15,206,408,71,415,216,lang("에미턴스","Emittance"),1);
+        break;
+      case "ps":
+        part(10,7,419,85,413,24,"h → 2h",1);
+        part(10,94,419,102,408,180,lang("RF 버킷","RF bucket"),0);
+        part(10,201,419,75,412,209,"100 ns",2);
+        break;
+      case "sps":
+        part(9,10,421,110,415,23,"A / B",0);
+        part(9,120,421,61,415,144,lang("상대 지연","Relative delay"),1);
+        part(9,182,421,96,416,234,"50 ns",2);
+        break;
+      case "lhc":
+        part(6,6,205,220,191,37,"TI2 / TI8",lang("주입 키커로 두 이송선의 빔을 서로 다른 링에 차례로 넣습니다. 주입이 끝난 뒤 가속을 시작합니다.","Kickers inject the beams into separate rings in succession. Acceleration follows injection."));
+        part(213,6,217,219,414,35,"Bρ",lang("RF 전기장이 에너지를 공급합니다. 자석은 운동량에 맞춰 자기장을 올려 궤도 반경을 일정하게 유지합니다.","The RF field supplies energy. The dipoles increase their field with momentum to hold the bending radius fixed."));
+        part(9,228,420,55,417,233,"82 / 208",0);
+        break;
+      case "ip":
+        part(10,2,419,103,415,23,"IP"+ip,ports.find(p=>p[1]===ip)[2]);
+        part(10,107,419,63,416,164,lang("번치 교차","Bunch crossing"),lang("위는 빔 축을 따라 자른 검출기입니다. 섬광은 두 번치가 만나는 순간입니다. 아래는 한 쌍의 핵을 빔 방향에서 본 별도 예시입니다.","Above: a detector cut along the beam, with a flash at each crossing. Below: a separate end-on example of one nuclear pair."));
+        part(11,179,198,104,36,201,lang("핵의 겹침","Overlap"),0);
+        part(215,181,210,98,414,204,"b / R",2);
+        break;
+      case "dump":
+        part(12,8,416,110,413,26,lang("빔 허가","Beam permit"),leadDump.notes[0]);
+        part(146,31,150,102,134,51,"3 µs",leadDump.key);
+        for(const [j,name] of ["MKD","MSD","MKB"].entries()){
+          part(39+j*81,145,76,125,32+j*79,162-6*j,name,leadDump.notes[j===2?2:1]);
+        }
+        part(298,143,136,140,416,154,"TDE",leadDump.notes[2]);
+    }
+  }
+  function sceneTime(id,t,paused){
+    if(t!==0||!paused)return t;
+    return ({leir:7.9,ps:5.7,sps:7,lhc:10.5,ip:.04,dump:6.7})[id]||0;
+  }
+  const views={dump,source,linac,foil,leir,ps,strip:foil,sps,lhc,ip:collision};
   function draw(id,t,state,ip){
     const plate=drawing(byId("ionView"),440,288);
     if(!plate)return;
-    // Start reduced-motion previews on the result, not an empty or unsplit ring.
-    // Once playback has started, pausing always holds the exact current frame.
-    if(t===0&&motion.reduced.matches){
-      if(id==="leir")t=4.5;
-      if(id==="dump")t=6.6;
-      if(id==="trigger")t=4.2;
-      if(id==="ps"||id==="sps")t=3.2;
-    }
+    labelFloor=Math.min(18.5,13/plate.cssScale);
+    ({cyan,amber,ion,line,muted,field,white,surface,rail}=ink);
+    inspect.begin(plate.context);
     views[id](plate.context,t,state,ip);
+    if(!state.station)register(plate.context,id,state,ip);
+    inspect.finish(plate.context);
   }
-  return {setting,draw};
+  return {setting,chargeName,draw,sceneTime,turnsPerSecond,sectorTime,slots,crossing,
+    leirState,leirPosition,psState,spsState,lhcState,injectionAge,dumpState,dumpCount};
 })();
