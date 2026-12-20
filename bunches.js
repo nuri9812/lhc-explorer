@@ -108,6 +108,17 @@ function drawPsBunches(context, progress, size) {
 }
 
 function drawBeamDensities(context, stage, frame, size) {
+  if (filling) {
+    const nearby = stage==="ramp" ? frame.rfBunches : filling.nearby(filling.stations[4]);
+    for(const [i,beam] of injectionSites.entries()){
+      const y=35+i*42;
+      bunchAxis(context,y);
+      const xs=nearby.filter(p=>p.bunch.beam===beam).map(p=>166+p.local*150);
+      bunchPeaks(context,y,xs,3,20,beam.color);
+    }
+    label(context,stage==="ramp"?"P4 · 25 ns":"IP5 · 25 ns",166,95,{size,align:"center"});
+    return;
+  }
   const atRf = stage === "ramp";
   const atSpsInlet = stage === "sps";
   frame.lines.forEach(({ beam, records }, index) => {

@@ -2,6 +2,7 @@
 
 const themeBackgrounds = { dark: "#101414", light: "#f1efe7", blue: "#091629", copper: "#1c1816" };
 const preferenceThemes = Object.keys(themeBackgrounds);
+const animationModes = ["optimized", "realistic"];
 const preferenceLanguages = ["ko", "en"];
 const preferenceKey = "lhc-explorer.preferences";
 const preferenceRoot = document.documentElement;
@@ -13,6 +14,7 @@ try {
   // The URL keeps preferences available when local storage is restricted.
 }
 const preferences = {
+  animation: [preferenceUrl.searchParams.get("animation"), storedPreferences.animation].find(value => animationModes.includes(value)) ?? "optimized",
   theme: [preferenceUrl.searchParams.get("theme"), storedPreferences.theme].find(value => preferenceThemes.includes(value)) ?? "dark",
   language: [preferenceUrl.searchParams.get("lang"), storedPreferences.language].find(value => preferenceLanguages.includes(value)) ?? "ko",
 };
@@ -43,6 +45,7 @@ function preferenceLink(href) {
   const url = new URL(href, window.location.href);
   url.searchParams.set("lang", preferences.language);
   url.searchParams.set("theme", preferences.theme);
+  url.searchParams.set("animation", preferences.animation);
   return url.href;
 }
 
@@ -54,7 +57,28 @@ function updatePreferenceLinks() {
     if (url.protocol === preferenceUrl.protocol && url.host === preferenceUrl.host
       && url.pathname.slice(0, url.pathname.lastIndexOf("/") + 1) === preferenceUrl.pathname.slice(0, preferenceUrl.pathname.lastIndexOf("/") + 1)
       && url.pathname.endsWith(".html")) {
-      link.href = preferenceLink(href);
+      const common = ["settings.html", "references.html", "fundamentals.html"];
+      const page = preferenceUrl.pathname.split("/").pop();
+      const dest = url.pathname.split("/").pop();
+      const origin = common.includes(page) ? preferenceUrl.searchParams.get("from") : page;
+      const back = ["pbpb.html", "jparc.html", "index.html"].includes(origin) ? origin : null;
+      if (back && common.includes(dest)) {
+        url.searchParams.set("from", back);
+        if (back === "pbpb.html") url.searchParams.set("stage", page === back ? location.hash.slice(1) : preferenceUrl.searchParams.get("stage") || "");
+      }
+      if (back && !url.hash && !link.hasAttribute("data-direct") && common.includes(page) && ["pp.html","principles.html"].includes(dest)) {
+        const details = dest === "principles.html";
+        if (back !== "pbpb.html" && details) {
+          link.hidden = true;
+          continue;
+        }
+        url.pathname = url.pathname.replace(/[^/]+$/, back);
+        if (back === "pbpb.html") {
+          const stage = (preferenceUrl.searchParams.get("stage") || "").replace(/-details$/, "");
+          url.hash = details ? (stage || "ip-cms") + "-details" : stage;
+        } else link.textContent = back === "index.html" ? tr("가속기 선택") : "J-PARC";
+      }
+      link.href = preferenceLink(url.href);
     }
   }
 }
@@ -90,10 +114,11 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!form) return;
   form.querySelector(`[name="theme"][value="${preferences.theme}"]`).checked = true;
   form.querySelector(`[name="language"][value="${preferences.language}"]`).checked = true;
+  form.querySelector(`[name="animation"][value="${preferences.animation}"]`).checked = true;
   form.addEventListener("change", event => {
     const { name, value } = event.target;
-    if (name === "theme" && preferenceThemes.includes(value)) {
-      preferences.theme = value;
+    if ((name === "theme" && preferenceThemes.includes(value)) || (name === "animation" && animationModes.includes(value))) {
+      preferences[name] = value;
       applyPreferences();
       savePreferences();
       updatePreferenceLinks();

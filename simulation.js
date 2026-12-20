@@ -58,6 +58,18 @@ const phases = [
     caption: tr("대표 번치 네 쌍이 차례로 교차 · 섬광 하나는 번치 교차 한 번을 표시"),
   },
 ];
+if (filling) {
+  const {say}=filling;
+  const batch=say("SPS 추출 예 · 48번치 × 5열, 열 사이 빈 슬롯 7개","Example extraction · 5 trains of 48 with seven vacant slots between trains");
+  phases[5].description=say("SPS가 PS에서 받은 48번치 열을 모읍니다. 이 후보에서는 빔당 총 13회 주입합니다. 첫 주입은 12개, 다음은 96개, 나머지는 각각 240개입니다.","The SPS collects 48-bunch trains from the PS. Each beam receives 13 injections, first 12, then 96, then 240 bunches each.");
+  phases[5].caption=phases[6].caption=batch;
+  bunchDescriptions.sps=bunchDescriptions.injection=say("아래 분포는 저장된 빔의 IP5 통과 예입니다. 위는 별도의 SPS 추출 과정입니다.","The distribution shows stored beams passing IP5. The upper view illustrates a separate SPS extraction.");
+  phases[8].caption=say("두 빔에 번치가 있는 슬롯에서만 교차합니다. 입자 궤적은 사건 예시입니다.","Only paired slots cross. Particle tracks are illustrative events.");
+  document.querySelector(".model-note").textContent=say("지도는 충전 완료 후의 두 빔입니다. 주입기와 이송선 확대는 별도의 운전 예시입니다. 고속에서는 여러 교차가 한 프레임에 들어갑니다.","The map shows stored beams. Injector and transfer close-ups illustrate a separate part of the cycle. Fast playback can span several crossings per frame.");
+  document.querySelector(".visual-footer span:nth-child(3)").textContent=say("색 띠는 조밀한 번치 열","Bands represent dense trains");
+  document.querySelector(".transfer-status span").textContent=say("한 바퀴","Per turn");
+  document.querySelector(".playback label").textContent=say("충전 완료","Filled");
+}
 const mapCanvas = byId("ring");
 const machineCanvas = byId("machine-diagram");
 const bunchCanvas = byId("bunch-diagram");
@@ -224,6 +236,14 @@ function frameAt(elapsed) {
     ready: elapsed >= start,
     progress: Math.max(0, elapsed - start) / (id === "psb" ? boosterDemoPeriod : trainCadence) % 1,
   }));
+  if (filling) {
+    const collisions = Object.fromEntries(Object.entries(collisionExperiments).map(([id,experiment])=>{
+      const state=filling.crossing(experiment.ip);
+      state.event=experiment.standardObjects && state.sinceCrossing !== Infinity ? standardCollisionEvent(state.count-1) : null;
+      return [id,state];
+    }));
+    return {elapsed,stages,collisions,psBunches:psBunchesAt(elapsed),rfBunches:filling.nearby(filling.stations[3])};
+  }
   const lines = injectionSites.map((beam, index) => {
     const firstLaunch = firstTransferLaunches[index];
     const firstSpsArrival = psArrivalTime(index, 0) + psOrbitTime + psToSpsTime;
@@ -320,6 +340,7 @@ function drawMap(index) {
 }
 
 function drawMapBeams(context) {
+  if(filling) return filling.map(context);
   const sourcePulse = .5 + .5 * Math.cos(frame.stages[0].progress * tau * 2);
   particle(context, ...meyrin, 2 + 1.8 * sourcePulse, mapColor);
   for (const bunch of frame.psBunches) {
@@ -644,7 +665,7 @@ function drawIP(context, size) {
   const axis = 100;
   const { ready, squeezing, squeeze, nearby, flash, pair, count, event, sinceCrossing } = frame.collisions[selectedExperiment];
   label(context, `IP${experiment.ip}  /  ${experiment.name}`, 168, 23, { size: size + 2, color: ink.white, align: "center", bold: true });
-  label(context, `#${count.toLocaleString(appLocale)}`, 312, 23, { size, color: ink.muted, align: "right" });
+  label(context, filling ? "" : `#${count.toLocaleString(appLocale)}`, 312, 23, { size, color: ink.muted, align: "right" });
   context.save();
   context.translate(centerX, axis);
   context.scale(experiment.forward ? .42 : .5, .64);
@@ -680,11 +701,31 @@ function drawIP(context, size) {
         [ink.cyan, ink.amber, ink.ion][index % 3], 1.3);
     });
   }
-  const status = squeezing ? tr("빔 집속 중") : !ready ? tr("빔 대기")
+  const status = filling ? (sinceCrossing!==Infinity ? "#"+pair : "—") : squeezing ? tr("빔 집속 중") : !ready ? tr("빔 대기")
     : flash > 0 ? tr`번치 교차 ${pair} / ${trainBunchCount}` : nearby.length ? tr("번치 통과 중") : tr("다음 번치 대기");
   label(context, status, 168, 176, { size, align: "center", color: flash > 0 ? ink.amber : ink.cyan });
   label(context, tr("빔 1 →"), 20, 178, { size: size - 1, color: ink.cyan });
   label(context, tr("← 빔 2"), 316, 178, { align: "right", size: size - 1, color: ink.amber });
+}
+
+function drawBatchExample(context,id,size) {
+  const t=(frame.elapsed-initialElapsed)/12;
+  const {groups,length,pitch}=filling.beams[0].injections[2];
+  label(context,"SPS   ·   5 × 48 = 240",168,22,{align:"center",size,color:ink.white});
+  injectionSites.forEach((beam,i)=>{
+    const y=65+i*72;
+    label(context,beam.name,16,y-18,{size,color:beam.color});
+    const path=injectionZoomRoutes[i];
+    if(id==="injection") drawRoute(context,path,ink.line,2);
+    else traced(context,[[14,y],[322,y]],ink.line);
+    for(let j=0;j<groups;j++)for(let k=0;k<length;k++){
+      const u=((t-i*.5-(j*pitch+k)/620)%1+1)%1;
+      if(u>.5)continue;
+      const point=id==="injection"?path.at(2*u):[14+616*u,y];
+      disc(context,...point,1.1,beam.color);
+    }
+  });
+  label(context,"25 ns  ·  48b + 7e",168,178,{align:"center",size});
 }
 
 function drawMachine(index) {
@@ -694,6 +735,7 @@ function drawMachine(index) {
   const size = clamp(11 / cssScale, 12, 18);
   const { id } = phases[index];
   const { ready, progress } = frame.stages[index];
+  if(filling && (id==="sps"||id==="injection")) return drawBatchExample(context,id,size);
   if (!ready && id !== "collision" && id !== "sps") {
     label(context, tr("번치 도착 대기"), 168, 98, { size, align: "center", color: ink.muted });
     return;
@@ -733,6 +775,11 @@ function drawBunchView(index) {
 }
 
 function updateTransferCounters() {
+  if(filling){
+    byId("ti2-count").textContent="B1 · 2,748";
+    byId("ti8-count").textContent="B2 · 2,748";
+    return;
+  }
   for (const [index, { beam, arrivals: count }] of frame.lines.entries()) {
     if (displayedTransferCounts[index] !== count) {
       displayedTransferCounts[index] = count;
@@ -749,6 +796,7 @@ function update() {
   const isCollision = current.id === "collision";
   const experiment = collisionExperiments[selectedExperiment];
   const crossing = frame.collisions[selectedExperiment];
+  if(filling) filling.display(experiment.ip);
   if (renderedLivePhase !== livePhase) {
     renderedLivePhase = livePhase;
     phaseButtons.forEach((button, index) => {
@@ -797,7 +845,7 @@ function update() {
     if (eventCaption.textContent !== eventLabel) eventCaption.textContent = eventLabel;
   }
   const count = crossing.count;
-  const crossingLabel = tr`IP${experiment.ip} · 번치 교차 ${count.toLocaleString(appLocale)}회`;
+  const crossingLabel = filling ? "IP"+experiment.ip+" · "+filling.pairs[experiment.ip][3564]+filling.say("쌍"," pairs") : tr`IP${experiment.ip} · 번치 교차 ${count.toLocaleString(appLocale)}회`;
   if (renderedCrossingLabel !== crossingLabel) {
     renderedCrossingLabel = crossingLabel;
     crossingCounter.textContent = crossingLabel;
@@ -807,10 +855,16 @@ function update() {
   drawBunchView(phase);
 }
 
+let lastSlotTime;
 function tick(now) {
   startedAt ??= now;
   advanceCamera(now);
-  frame = frameAt(initialElapsed + (now - startedAt) / 1000);
+  if (filling) {
+    const dt=Math.min(.1,(now-(lastSlotTime??now))/1000);
+    lastSlotTime=now;
+    filling.advance(dt);
+    frame=frameAt(frame.elapsed+(filling.clock.paused?0:dt));
+  } else frame = frameAt(initialElapsed + (now - startedAt) / 1000);
   update();
   requestAnimationFrame(tick);
 }

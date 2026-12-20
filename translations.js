@@ -1,6 +1,23 @@
 "use strict";
 
 const englishTranslations = {
+  "LHC · 애니메이션": "LHC · Animation",
+  "시각 최적화": "Visually optimized",
+  "대표 번치로 주입과 교차를 한눈에 봅니다.": "Follow injection and crossings with representative bunches.",
+  "LPC의 3,564개 슬롯과 IP별 교차를 느리게 봅니다.": "Inspect all 3,564 LPC slots and IP-specific crossings in slow motion.",
+  "번치와 충전 패턴": "Bunches and filling schemes",
+  "빔의 여정을 선택하세요": "Choose a beam journey",
+  "서로 마주 보는 두 빔과 고정 표적에서 출발하는 빔은 어떻게 다를까요?": "How do colliding beams differ from a beam produced at a fixed target?",
+  "수소 음이온에서 출발해 두 양성자 빔을 충돌시킵니다.": "Follow negative hydrogen ions to two colliding proton beams.",
+  "납 이온의 여정": "The lead-ion journey",
+  "납에서 전자 82개를 떼어 내고 무거운 원자핵을 충돌시킵니다.": "Strip 82 electrons from lead and collide the bare nuclei.",
+  "중성미자 빔의 생성": "Making a neutrino beam",
+  "양성자를 흑연 표적에 쏘아 파이온을 만들고 그 붕괴로 중성미자를 얻습니다.": "Send protons into graphite and follow the pions that decay into neutrinos.",
+  "도카이에서 가미오카까지, 파이온의 붕괴로 시작하는 295 km의 비행.": "From Tokai to Kamioka, a 295 km flight beginning with pion decay.",
+  "가속기 선택 ↗": "Choose accelerator ↗",
+  "납 증기에서 시작해 핵자쌍당 5.36 TeV로 충돌하기까지.": "From lead vapour to collisions at 5.36 TeV per nucleon pair.",
+  "PbPb 주입과 충돌": "PbPb injection and collisions",
+  "가속기 선택": "Choose accelerator",
   "플라스마에서 H⁻를 만드는 단계입니다. 번치는 이후 RFQ에서 형성됩니다.": "This stage produces H⁻ in a plasma. Bunches form later in the RFQ.",
   "이온원에서 긴 H⁻ 펄스가 나옵니다. 펄스 안에 RF로 모인 짧은 번치는 아직 없습니다.": "The ion source delivers a long H⁻ pulse. RF has yet to form short bunches within it.",
   "RFQ가 H⁻를 약 2.84 ns 간격의 미세 번치로 모읍니다. 뒤의 초퍼가 일부를 걷어 내 PSB에서 포획할 패턴을 만듭니다.": "The RFQ forms H⁻ microbunches about 2.84 ns apart. The downstream chopper removes selected microbunches to prepare a pattern the PSB can capture.",
