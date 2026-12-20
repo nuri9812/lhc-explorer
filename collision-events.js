@@ -1,10 +1,10 @@
 "use strict";
 
 const collisionObjectStyles = {
-  jet: { label: "jet", color: "#ffc178" },
-  electron: { label: "e", color: "#70e5ed" },
-  muon: { label: "μ", color: "#89dfb6" },
-  met: { label: "MET", color: "#f0d7ff" },
+  jet: { label: "jet", color: ink.amber },
+  electron: { label: "e", color: ink.cyan },
+  muon: { label: "μ", color: ink.muon },
+  met: { label: "MET", color: ink.measurement },
 };
 
 const standardCollisionEvents = [

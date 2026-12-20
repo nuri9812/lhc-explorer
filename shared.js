@@ -1,6 +1,23 @@
 "use strict";
 
-const ink = { cyan: "#70e5ed", amber: "#ffc178", white: "#edf2f5", muted: "#a0b0bd", line: "#517081" };
+const themeStyles = getComputedStyle(document.documentElement);
+const ink = Object.fromEntries(Object.entries({
+  cyan: "beam-one",
+  amber: "amber",
+  white: "text",
+  muted: "muted",
+  line: "diagram-structure",
+  rail: "diagram-rail-bed",
+  surface: "diagram-bg",
+  active: "diagram-signal-surface",
+  core: "diagram-core",
+  ion: "ion",
+  field: "detector-field",
+  muon: "detector-muon",
+  steel: "detector-steel",
+  outer: "detector-outer",
+  measurement: "measurement",
+}).map(([role, token]) => [role, themeStyles.getPropertyValue(`--${token}`).trim()]));
 const tau = Math.PI * 2;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const mix = (from, to, weight) => from + (to - from) * weight;
@@ -51,13 +68,9 @@ function label(context, text, x, y, { color = ink.muted, size = 12, align = "lef
 }
 
 function particle(context, x, y, radius, color) {
-  context.save();
-  context.shadowColor = color;
-  context.shadowBlur = 11;
-  disc(context, x, y, radius * 1.45, color + "35");
+  disc(context, x, y, radius * 1.3, color + "30");
   disc(context, x, y, radius, color);
-  disc(context, x, y, radius * .42, ink.white);
-  context.restore();
+  disc(context, x, y, radius * .36, ink.core);
 }
 
 function arrow(context, x, y, angle, color, size = 6) {

@@ -1,7 +1,7 @@
 "use strict";
 
-const preferenceThemes = ["dark", "light", "blue"];
-const themeBackgrounds = { dark: "#0b1017", light: "#eff4f5", blue: "#0d1729" };
+const themeBackgrounds = { dark: "#101414", light: "#f1efe7", blue: "#091629", copper: "#1c1816" };
+const preferenceThemes = Object.keys(themeBackgrounds);
 const preferenceLanguages = ["ko", "en"];
 const preferenceKey = "lhc-explorer.preferences";
 const preferenceRoot = document.documentElement;

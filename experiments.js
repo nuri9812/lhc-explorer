@@ -1,8 +1,8 @@
 "use strict";
 
-const violet = "#b9a3fb";
-const steel = "#688897";
-const track = "#304b5d";
+const violet = ink.ion;
+const steel = ink.line;
+const track = ink.rail;
 const wrap = value => value - Math.floor(value);
 
 function beamLine(ctx, ...points) {
@@ -11,7 +11,7 @@ function beamLine(ctx, ...points) {
 }
 
 function box(ctx, x, y, width, height, active = false) {
-  ctx.fillStyle = active ? "#235761" : "#18303e";
+  ctx.fillStyle = active ? ink.active : ink.rail;
   ctx.strokeStyle = active ? ink.cyan : steel;
   ctx.lineWidth = 1;
   ctx.fillRect(x, y, width, height);
@@ -358,7 +358,7 @@ function drawTransverseLab(ctx, phase, size, experiment, activeLayer, event) {
         const u = step / 13;
         return transversePoint(center, distance * u, angle + bend * u * sweep);
       });
-      const color = [ink.cyan, ink.amber, "#e4d0ff"][index % 3];
+      const color = [ink.cyan, ink.amber, ink.ion][index % 3];
       traced(ctx, points, color + (forwardInset ? "b5" : "dd"), 1.05);
       disc(ctx, ...points.at(-1), 1.5, color);
     }
@@ -404,7 +404,7 @@ function drawDetectorLab(ctx, { width }, phase, size, experiment, activeLayer, e
   const radius = mix(3, 16, width);
   const collisionPhase = .63;
   const sweep = clamp((phase - collisionPhase) / .31, 0, 1);
-  traced(ctx, [[20, axis], [620, axis]], "#466072", 1);
+  traced(ctx, [[20, axis], [620, axis]], ink.line, 1);
   drawLongitudinalLayers(ctx, experiment, activeLayer);
   disc(ctx, center, axis, 3, ink.white);
   if (phase < collisionPhase) {
@@ -424,7 +424,7 @@ function drawDetectorLab(ctx, { width }, phase, size, experiment, activeLayer, e
       const distance = sweep * reach;
       const x = center + Math.cos(angle) * distance;
       const y = axis + Math.sin(angle) * distance;
-      const color = [ink.cyan, ink.amber, "#dcc8ff"][index % 3];
+      const color = [ink.cyan, ink.amber, ink.ion][index % 3];
       traced(ctx, [[center, axis], [mix(center, x, .5), mix(axis, y, .5) + (index % 2 ? 4 : -4) * sweep], [x, y]], color, 1.4);
       disc(ctx, x, y, 2, color);
     }
@@ -443,7 +443,7 @@ const stageExperiments = {
     hint: tr("RF 세기를 바꿔 보세요. 자유 전자가 수소 분자와 충돌하는 챔버와 세슘 표면을 거쳐 H⁻가 나오는 출구를 표시했습니다."),
     duration: 4.2, draw: drawSource,
     controls: [{ key: "power", name: tr("상대 RF 세기"), min: 0, max: 100, step: 5, initial: 65, format: percent }],
-    status: ({ power }) => power === 0 ? tr("RF 꺼짐 · 모형에서 플라스마와 H⁻ 흐름 표시를 끕니다.") : tr("보라색은 수소, 주황색은 자유 전자, 청록색은 출구의 H⁻입니다. 점 개수는 설명용입니다."),
+    status: ({ power }) => power === 0 ? tr("RF 꺼짐 · 모형에서 플라스마와 H⁻ 흐름 표시를 끕니다.") : tr("수소와 자유 전자가 챔버 안에서 움직이고, H⁻는 출구를 향합니다. 점 개수는 설명용입니다."),
   },
   extraction: {
     title: tr("개념 애니메이션 · 음이온과 자유 전자 분리"),

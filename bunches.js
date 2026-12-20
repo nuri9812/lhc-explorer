@@ -16,10 +16,10 @@ const bunchDescriptions = {
 const bunchLeft = 16;
 const bunchRight = 316;
 const bunchCenter = 166;
-const bunchPurple = "#c3b2ff";
+const bunchPurple = ink.ion;
 
 function bunchAxis(context, y) {
-  traced(context, [[bunchLeft, y], [bunchRight, y]], "#527081");
+  traced(context, [[bunchLeft, y], [bunchRight, y]], ink.line);
 }
 
 function densityTrace(context, y, distribution, color) {
@@ -133,7 +133,7 @@ function drawBeamDensities(context, stage, frame, size) {
 function drawBunchCrossing(context, crossing, ip, size) {
   const axis = 72;
   bunchAxis(context, axis);
-  traced(context, [[bunchCenter, 22], [bunchCenter, 82]], "#607e8b", 1);
+  traced(context, [[bunchCenter, 22], [bunchCenter, 82]], ink.line, 1);
   for (const direction of [1, -1]) {
     const centers = crossing.nearby.filter(({ bunch }) => bunch.beam.direction === direction)
       .map(({ local }) => bunchCenter + local * (bunchRight - bunchLeft) / 2);

@@ -2,8 +2,8 @@
 
 const mapWidth = 490;
 const mapHeight = 456;
-const mapColor = "#b3a3fa";
-const mapMuted = "#59798d";
+const mapColor = ink.ion;
+const mapMuted = ink.line;
 const samplesPerSection = 24;
 
 function project([latitude, longitude]) {
@@ -140,32 +140,32 @@ function drawMapKey(context, size, visibleWidth, visibleHeight, zoom) {
   const distance = zoom > 1.5 ? 1 : 2;
   const scaleBar = 4370 * distance * zoom / 111.2;
   label(context, "N", left + 8, top + 4, { align: "center", size, color: ink.white });
-  traced(context, [[left + 8, top + 37], [left + 8, top + 16]], "#9ab3c2");
-  arrow(context, left + 8, top + 16, -Math.PI / 2, "#bedce7", 8);
-  traced(context, [[left, bottom], [left + scaleBar, bottom]], "#99b5c5", 2);
-  traced(context, [[left, bottom - 4], [left, bottom + 4]], "#99b5c5");
-  traced(context, [[left + scaleBar, bottom - 4], [left + scaleBar, bottom + 4]], "#99b5c5");
+  traced(context, [[left + 8, top + 37], [left + 8, top + 16]], ink.muted);
+  arrow(context, left + 8, top + 16, -Math.PI / 2, ink.white, 8);
+  traced(context, [[left, bottom], [left + scaleBar, bottom]], ink.muted, 2);
+  traced(context, [[left, bottom - 4], [left, bottom + 4]], ink.muted);
+  traced(context, [[left + scaleBar, bottom - 4], [left + scaleBar, bottom + 4]], ink.muted);
   label(context, `${distance} km`, left + scaleBar / 2, bottom - 17, { align: "center", size, color: ink.muted });
 }
 
 function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
   if (zoom < 1.3) {
     for (const region of countryLabels) {
-      label(context, region.name, ...project(region.position), { color: "#83a5b6", size: size - 1, align: "center", bold: true });
+      label(context, region.name, ...project(region.position), { color: ink.muted, size: size - 1, align: "center", bold: true });
     }
   }
 
-  drawRoute(context, lhcRoute, "#0b141d", 14);
-  drawRoute(context, lhcRoute, "#3c5e70", 8);
+  drawRoute(context, lhcRoute, ink.rail, 13);
+  drawRoute(context, lhcRoute, ink.surface, 8);
   for (let fraction = 0; fraction < 1; fraction += .007) {
-    traced(context, [atLoop(lhcRoute, fraction, -6), atLoop(lhcRoute, fraction, 6)], "#527486", .7);
+    traced(context, [atLoop(lhcRoute, fraction, -6), atLoop(lhcRoute, fraction, 6)], ink.line + "65", .7);
   }
   for (const beam of injectionSites) {
     const path = Array.from({ length: 241 }, (_, index) => atLoop(lhcRoute, index / 240, beam.direction * 3));
     traced(context, path, beam.color + (onLhc ? "b0" : "54"), 1.35, true);
   }
 
-  drawRoute(context, spsRoute, "#172231", 8);
+  drawRoute(context, spsRoute, ink.rail, 7);
   drawRoute(context, spsRoute, onSps ? mapColor : mapMuted, 2.3);
   transferRoutes.forEach((path, index) => {
     const color = onLhc ? injectionSites[index].color : mapMuted;
@@ -180,16 +180,16 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
 
   const [mx, my] = meyrin;
   drawRoute(context, meyrinToSps, mapColor, 1.35);
-  disc(context, mx, my, 11, "#142639");
+  disc(context, mx, my, 9, ink.rail);
   disc(context, mx, my, 5, mapColor);
-  traced(context, [[mx - 3, my + 5], [mx - 21, my + 19]], "#7190a1");
+  traced(context, [[mx - 3, my + 5], [mx - 21, my + 19]], ink.line);
   label(context, "CERN Meyrin", mx - 24, my + 26, { size, align: "right", color: ink.white });
 
   const spsLabel = project([46.2463, 6.0526]);
   label(context, "SPS", ...spsLabel, { align: "center", color: onSps ? mapColor : ink.white, size, bold: true });
   if (zoom < 1.7) {
-    label(context, "L H C", 244, 166, { size: 35 / zoom, align: "center", color: "#d4eaf2", bold: true });
-    label(context, "26.7 km", 244, 194, { size, align: "center", color: "#a3bdc9" });
+    label(context, "LHC", 244, 166, { size: 31 / zoom, align: "center", color: ink.white, bold: true });
+    label(context, "26.7 km", 244, 194, { size, align: "center", color: ink.muted });
   }
 
   for (const site of lhcSites) {
@@ -197,7 +197,7 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
     const isIP = site.name.startsWith("IP");
     const highlighted = (site.id === activeIp && phase === "collision") || (site.id === 4 && phase === "ramp")
       || (phase === "injection" && (site.id === 2 || site.id === 8));
-    const color = highlighted ? (site.id === 8 ? ink.amber : ink.cyan) : isIP ? ink.white : "#91afbe";
+    const color = highlighted ? (site.id === 8 ? ink.amber : ink.cyan) : isIP ? ink.white : ink.muted;
     if (highlighted) {
       disc(context, x, y, 17, color + "22");
       disc(context, x, y, 11, color + "35");
@@ -205,7 +205,7 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
     context.save();
     context.translate(x, y);
     context.rotate(Math.PI / 4);
-    context.fillStyle = highlighted ? color : "#15242e";
+    context.fillStyle = highlighted ? color : ink.surface;
     const half = isIP ? 4.5 : 3.2;
     context.fillRect(-half, -half, half * 2, half * 2);
     context.strokeStyle = color;

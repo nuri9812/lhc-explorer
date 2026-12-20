@@ -113,6 +113,32 @@ progressBar.max = firstCollisionTime;
 
 let startedAt;
 let camera = overviewCamera;
+let displayedCamera = camera;
+let cameraMove;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function moveCamera(target) {
+  camera = target;
+  cameraMove = reducedMotion.matches ? null : { from: displayedCamera };
+  if (!cameraMove) displayedCamera = target;
+}
+
+function advanceCamera(now) {
+  if (!cameraMove) return;
+  cameraMove.start ??= now;
+  const t = (now - cameraMove.start) / 300;
+  if (t >= 1 || reducedMotion.matches) {
+    displayedCamera = camera;
+    cameraMove = null;
+    return;
+  }
+  const { from } = cameraMove;
+  const weight = 1 - (1 - t) ** 3;
+  displayedCamera = {
+    center: from.center.map((value, axis) => mix(value, camera.center[axis], weight)),
+    zoom: mix(from.zoom, camera.zoom, weight),
+  };
+}
 let mapSelection = -1;
 let selectedExperiment = "cms";
 let renderedPhase = -1;
@@ -282,7 +308,7 @@ function drawMap(index) {
   const phase = phases[index];
   const spsReady = frame.elapsed >= phaseById.sps.time;
   const transfersReady = frame.elapsed >= injectionTime;
-  const { center, zoom } = camera;
+  const { center, zoom } = displayedCamera;
   context.save();
   context.translate(mapWidth / 2, mapHeight / 2);
   context.scale(zoom, zoom);
@@ -317,13 +343,13 @@ function drawMapBeams(context) {
 }
 
 function rail(context, points, color) {
-  traced(context, points, "#1e3444", 11);
+  traced(context, points, ink.rail, 11);
   traced(context, points, color, 1.6);
 }
 
 function moduleBlock(context, x, y, width, height, active = false) {
-  context.fillStyle = active ? "#285564" : "#204052";
-  context.strokeStyle = active ? ink.cyan : "#527487";
+  context.fillStyle = active ? ink.active : ink.rail;
+  context.strokeStyle = active ? ink.cyan : ink.line;
   context.lineWidth = 1;
   context.fillRect(x, y, width, height);
   context.strokeRect(x, y, width, height);
@@ -334,24 +360,24 @@ function drawIonSource(context, progress, size, extracting) {
   const gas = route([[26, 43], [49, 43], [49, axis]]);
   const beam = route([[111, axis], [132, axis], [311, axis]]);
   const electron = curve([[143, axis], [175, axis], [171, 161], [210, 161]]);
-  rail(context, gas.points, "#7793a3");
-  rail(context, beam.points, extracting ? ink.cyan : "#7793a3");
+  rail(context, gas.points, ink.line);
+  rail(context, beam.points, extracting ? ink.cyan : ink.line);
   moduleBlock(context, 49, 66, 80, 80);
-  traced(context, [[110, 70], [126, 87], [126, 97]], "#bca2ff", 3);
-  traced(context, [[126, 115], [126, 125], [110, 142]], "#bca2ff", 3);
+  traced(context, [[110, 70], [126, 87], [126, 97]], ink.ion, 3);
+  traced(context, [[126, 115], [126, 125], [110, 142]], ink.ion, 3);
   for (const [x, y] of [[65, 85], [82, 92], [104, 84], [72, 112], [96, 119], [78, 132], [108, 130], [100, 103]]) {
     const pulse = 1 + (1 + Math.sin(x + progress * tau * 2)) * 1.4;
-    disc(context, x, y, pulse, "#c29dff");
+    disc(context, x, y, pulse, ink.ion);
   }
   for (const x of [145, 158]) {
     moduleBlock(context, x, 83, 5, 17, extracting);
     moduleBlock(context, x, 112, 5, 17, extracting);
   }
-  drawRoute(context, electron, extracting ? ink.amber : "#627b89", 1.5);
+  drawRoute(context, electron, extracting ? ink.amber : ink.line, 1.5);
   moduleBlock(context, 211, 151, 32, 20);
   arrow(context, 311, axis, 0, ink.cyan, 8);
   label(context, "H₂", 27, 27, { size, color: ink.white });
-  label(context, "RF PLASMA", 89, 54, { size, align: "center", color: "#d6badf" });
+  label(context, "RF PLASMA", 89, 54, { size, align: "center", color: ink.ion });
   label(context, "45 kV", 153, 67, { size, align: "center", color: extracting ? ink.cyan : ink.muted });
   label(context, "H⁻  →  LEBT", 312, 86, { size, align: "right", color: ink.cyan });
   label(context, "e⁻ DUMP", 246, 180, { size, align: "right", color: ink.amber });
@@ -370,7 +396,7 @@ function drawLinac(context, progress, size) {
   const end = 311;
   const motion = Math.min(.98, progress);
   const head = mix(from, end, motion);
-  rail(context, [[from, axis], [end, axis]], "#678596");
+  rail(context, [[from, axis], [end, axis]], ink.line);
   for (let index = 0; index < 7; index++) {
     const x = 53 + 35 * index;
     const active = Math.abs(head - x - 12) < 24;
@@ -459,11 +485,11 @@ function drawBooster(context, progress, size) {
     const { number, y, inlet, foil, toJoin, injection, extraction } = ring;
     const injected = progress - injection;
     const extracted = progress - extraction;
-    drawRoute(context, inlet, "#526e83", 1.3);
+    drawRoute(context, inlet, ink.line, 1.3);
     const timeSinceFoil = injected - boosterInletTime * boosterFoilProgress;
     moduleBlock(context, foil[0] - 2, foil[1] - 6, 4, 12, timeSinceFoil >= 0 && timeSinceFoil < .03);
-    drawRoute(context, toJoin, extracted >= 0 && extracted < boosterTransferTime ? ink.cyan : "#527383", 1.5);
-    oval(context, boosterRingX, y, boosterRingRadius, 10, "#26485b", 5);
+    drawRoute(context, toJoin, extracted >= 0 && extracted < boosterTransferTime ? ink.cyan : ink.line, 1.5);
+    oval(context, boosterRingX, y, boosterRingRadius, 10, ink.rail, 5);
     oval(context, boosterRingX, y, boosterRingRadius, 10, ink.cyan, 1.25);
     label(context, `R${number}`, boosterRingX, y, { size: size - 1, color: ink.muted, align: "center" });
 
@@ -489,9 +515,9 @@ function drawBooster(context, progress, size) {
     }
   }
 
-  rail(context, boosterLine.points, progress >= boosterFirstExtraction ? ink.cyan : "#5f7a8a");
+  rail(context, boosterLine.points, progress >= boosterFirstExtraction ? ink.cyan : ink.line);
   arrow(context, ...boosterLine.at(.75), 0, ink.cyan, 7);
-  oval(context, boosterPs.x, boosterPs.y, boosterPs.rx, boosterPs.ry, "#2c4657", 6);
+  oval(context, boosterPs.x, boosterPs.y, boosterPs.rx, boosterPs.ry, ink.rail, 6);
   oval(context, boosterPs.x, boosterPs.y, boosterPs.rx, boosterPs.ry, ink.white, 1.35);
   for (const position of particles) particle(context, ...position, representativeRadius, ink.cyan);
 
@@ -528,11 +554,11 @@ const spsDiagramExits = injectionSites.map(({ spsExit }, index) => {
 });
 
 function drawPsSynchrotron(context, size) {
-  rail(context, psInlet.points, "#7996a7");
-  drawRoute(context, psZoom, "#254050", 9);
+  rail(context, psInlet.points, ink.line);
+  drawRoute(context, psZoom, ink.rail, 9);
   drawRoute(context, psZoom, ink.cyan, 1.7);
   const transfer = frame.psBunches.some(bunch => bunch.toSps !== undefined);
-  drawRoute(context, psExtraction, transfer ? ink.cyan : "#526c7d", 1.5);
+  drawRoute(context, psExtraction, transfer ? ink.cyan : ink.line, 1.5);
   const [outX, outY] = psExtraction.at(1);
   arrow(context, outX, outY, 0, ink.cyan);
   label(context, "SPS", outX, outY - 16, { size: size - 1, color: ink.cyan, align: "right" });
@@ -552,10 +578,10 @@ function drawPsSynchrotron(context, size) {
 
 function drawSps(context, size) {
   const incoming = frame.psBunches.filter(bunch => bunch.toSps !== undefined);
-  rail(context, spsDiagramInlet.points, incoming.length ? "#88acbd" : "#526c7d");
-  arrow(context, ...spsDiagramInlet.at(.38), -.26, "#a8bfcb", 7);
+  rail(context, spsDiagramInlet.points, incoming.length ? ink.cyan : ink.line);
+  arrow(context, ...spsDiagramInlet.at(.38), -.26, ink.muted, 7);
   label(context, tr("PS → SPS 주입"), 24, 174, { size: size - 1, color: ink.white });
-  traced(context, spsDiagramRing, "#254050", 8);
+  traced(context, spsDiagramRing, ink.rail, 8);
   traced(context, spsDiagramRing, mapColor, 1.7);
 
   spsDiagramExits.forEach((exit, index) => {
@@ -625,7 +651,7 @@ function drawIP(context, size) {
   context.translate(-experiment.origin, -125);
   drawLongitudinalLayers(context, experiment);
   context.restore();
-  traced(context, [[19, axis], [317, axis]], "#527081", .9);
+  traced(context, [[19, axis], [317, axis]], ink.line, .9);
   for (const [direction, color] of [[-1, ink.cyan], [1, ink.amber]]) {
     const edge = direction < 0 ? 19 : 317;
     const magnetX = mix(centerX, edge, .84);
@@ -651,7 +677,7 @@ function drawIP(context, size) {
       const dx = Math.cos(direction) * length;
       const dy = Math.sin(direction) * length;
       traced(context, [[centerX, axis], [centerX + dx * .5, axis + dy * .54], [centerX + dx, axis + dy]],
-        [ink.cyan, ink.amber, "#e6beff"][index % 3], 1.3);
+        [ink.cyan, ink.amber, ink.ion][index % 3], 1.3);
     });
   }
   const status = squeezing ? tr("빔 집속 중") : !ready ? tr("빔 대기")
@@ -783,6 +809,7 @@ function update() {
 
 function tick(now) {
   startedAt ??= now;
+  advanceCamera(now);
   frame = frameAt(initialElapsed + (now - startedAt) / 1000);
   update();
   requestAnimationFrame(tick);
@@ -792,8 +819,8 @@ function selectMapArea(index = -1) {
   mapSelection = index;
   const stage = phases[index]?.id;
   collisionOptions.hidden = stage !== "collision";
-  camera = index < 0 ? overviewCamera : stage === "collision" ? collisionCamera(collisionExperiments[selectedExperiment])
-    : phaseCameras[stage] ?? meyrinCamera;
+  moveCamera(index < 0 ? overviewCamera : stage === "collision" ? collisionCamera(collisionExperiments[selectedExperiment])
+    : phaseCameras[stage] ?? meyrinCamera);
   byId("map-area").textContent = camera.label;
   mapOverviewButton.setAttribute("aria-pressed", String(index < 0));
   mapZoomOutButton.disabled = index < 0;
@@ -809,7 +836,7 @@ mapZoomOutButton.addEventListener("click", () => {
   if (zoom <= 1.08) {
     selectMapArea();
   } else {
-    camera = { ...camera, zoom };
+    moveCamera({ ...camera, zoom });
     drawMap(renderedPhase);
   }
 });
