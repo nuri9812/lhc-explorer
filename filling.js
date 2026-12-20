@@ -30,7 +30,7 @@ function fillingScheme(lead) {
   // Flight time from IP1 in 25 ns slots. The IP8 displacement matters.
   const stations = [0,445.5,891,1336.5,1782,2227.5,2673,3117,N];
   const pairs = {};
-  for (const ip of [1,2,5,8]) {
+  for (const ip of lead ? [1,2,5,8] : [5]) {
     const shift = 2*stations[ip-1];
     const prefix = new Uint16Array(N+1);
     for (let i=0;i<N;i++) prefix[i+1] = prefix[i] + Number(Boolean(beams[0].slots[i] && beams[1].slots[wrap(i+shift)]));
@@ -68,7 +68,7 @@ function createFillingView() {
     <output id="slotStatus"></output></div>
     <div class="fill-plots"><div><canvas id="fillRing"></canvas><input id="slotSeek" type="range" min="0" max="3563" aria-label="${say("빔 1 슬롯 위치","Beam 1 slot position")}"></div>
     <canvas id="fillZoom"></canvas></div>
-    <details><summary>${say("한 바퀴의 번치·트레인 구조","Bunches and trains in one turn")} · ${max} ${say("회 주입 / 빔","injections per beam")} · ${say("교차 쌍","pairs")}　IP1/5 ${pairs[1][N]}　IP2 ${pairs[2][N]}　IP8 ${pairs[8][N]}</summary>
+    <details><summary>${say("한 바퀴의 번치·트레인 구조","Bunches and trains in one turn")} · ${max} ${say("회 주입 / 빔","injections per beam")} · ${say("교차 쌍","pairs")}　${lead ? `IP1/5 ${pairs[1][N]}　IP2 ${pairs[2][N]}　IP8 ${pairs[8][N]}` : `IP5 · CMS ${pairs[5][N]}`}</summary>
     <p>${say("슬롯 번호는 1부터 시작합니다. 속도 단위는 화면 1초당 25 ns 슬롯 수입니다. 50 ns 열은 한 칸씩 건너뜁니다.","Slot numbering starts at 1. Speed counts nominal 25 ns slots per screen second. A 50 ns train occupies every other slot.")}</p>
     <p>${say("LPC 후보 패턴입니다. 전체 도식은 한 바퀴(3,564슬롯, 약 89 μs), 확대도는 현재 위치 앞뒤 16슬롯입니다. B1 기준으로 상대 B2를 정렬합니다. 흰 표시는 양쪽에 번치가 있는 교차입니다. 빈 슬롯과 한쪽만 찬 슬롯에서는 쌍을 세지 않습니다.","LPC candidate pattern. The full turn spans 3,564 slots (about 89 μs). The zoom spans ±16 slots. B2 is aligned to its B1 partner at the selected IP. White marks paired crossings. Empty and unpaired slots do not count.")}</p>
     <p>${say("번치는 입자 한 묶음, 트레인은 일정 간격의 번치 열입니다. 한 번의 SPS 추출로 여러 열을 넣습니다.","A bunch is a packet of particles. A train is a sequence of regularly spaced bunches. One SPS extraction can inject several trains.")}
@@ -136,12 +136,15 @@ function createFillingView() {
       sinceCrossing:pair?age/clock.rate:Infinity,flash:pair?Math.max(0,1-age/.85):0};
   }
   // Cache map positions once. A train becomes a band at full-ring scale.
+  const activeIPs = Object.keys(pairs).map(Number);
+  const crossings = activeIPs.map(ip => stations[ip-1]);
+  if (lead) crossings.push(N); // IP1 also closes the turn.
   const positions=injectionSites.map(beam=>Array.from({length:N},(_,s)=>{
     let j=0;
     while(stations[j+1]<=s) j++;
     const a=siteProgress(j+1), b=j===7?1:siteProgress(j+2);
     const fraction=(s-stations[j])/(stations[j+1]-stations[j]);
-    const offset=Math.min(1,...[0,445.5,1782,3117,N].map(x=>Math.abs(s-x)/20));
+    const offset=Math.min(1,...crossings.map(x=>Math.abs(s-x)/20));
     return atLoop(lhcRoute,mix(a,b,fraction),3*beam.direction*offset);
   }));
   function map(c){
@@ -157,7 +160,7 @@ function createFillingView() {
       }
       c.fill();
     });
-    for(const id of [1,2,5,8]){
+    for(const id of activeIPs){
       const {flash}=crossing(id);
       if(flash) particle(c,...project(lhcSites[id-1].position),3+4*flash,ink.white);
     }

@@ -148,7 +148,7 @@ function drawMapKey(context, size, visibleWidth, visibleHeight, zoom) {
   label(context, `${distance} km`, left + scaleBar / 2, bottom - 17, { align: "center", size, color: ink.muted });
 }
 
-function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLabel = label) {
+function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLabel = label, sites = lhcSites) {
   if (zoom < 1.3) {
     for (const region of countryLabels) {
       writeLabel(context, region.name, ...project(region.position), { color: ink.muted, size: size - 1, align: "center", bold: true });
@@ -192,7 +192,7 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLa
     writeLabel(context, "26.7 km", 244, 194, { size, align: "center", color: ink.muted });
   }
 
-  for (const site of lhcSites) {
+  for (const site of sites) {
     const [x, y] = project(site.position);
     const isIP = site.name.startsWith("IP");
     const highlighted = (site.id === activeIp && phase === "collision") || (site.id === 4 && phase === "ramp")
@@ -214,4 +214,66 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLa
     context.restore();
     writeLabel(context, site.name, x + site.dx / zoom, y + site.dy / zoom, { size, align: site.align, color, bold: isIP });
   }
+}
+
+// Draw captions after the leader. Its stroke must not run through type.
+function backedLabel(c,name,x,y,options){
+  const {size,align}=options;
+  const width=Array.from(name).reduce((w,ch)=>w+(ch.charCodeAt(0)>255?1:.62)*size,0);
+  const offset=align==="center"?width/2:align==="right"?width:0;
+  c.fillStyle=ink.surface+"ed";
+  c.fillRect(x-offset-2,y-size*.62,width+4,size*1.24);
+  label(c,name,x,y,options);
+}
+
+function connectMap(c,points,surface,progress){
+  const center=[mapWidth/2,mapHeight/2];
+  const {visibleWidth:w,visibleHeight:h,cssScale}=surface;
+  const mobile=matchMedia("(max-width:760px)").matches;
+  const left=center[0]-w/2,top=center[1]-h/2;
+  const start=mobile?[center[0],top]:[left,center[1]];
+  const elbow=mobile?[start[0],top+h*.11]:[left+w*.12,start[1]];
+  const width=1/cssScale, radius=12*width;
+  c.save();
+  c.globalAlpha=progress;
+  traced(c,[start,elbow],ink.cyan,width);
+  for(const [x,y] of points){
+    const a=Math.atan2(y-elbow[1],x-elbow[0]);
+    const end=[x-radius*Math.cos(a),y-radius*Math.sin(a)];
+    traced(c,[elbow,end],ink.surface+"bb",3*width);
+    traced(c,[elbow,end],ink.cyan,width);
+    c.beginPath();
+    c.arc(x,y,radius,0,tau);
+    c.strokeStyle=ink.surface; c.lineWidth=3*width; c.stroke();
+    c.strokeStyle=ink.cyan; c.lineWidth=1.6*width; c.stroke();
+    disc(c,x,y,2.8*width,ink.cyan);
+  }
+  c.restore();
+}
+
+// The PS illustration spans twelve nominal 25 ns buckets, including both half-width margins.
+function psTimeTicks(ctx,left,right,y,size){
+  for(let i=0;i<=12;i++){
+    const x=mix(left,right,i/12);
+    traced(ctx,[[x,y],[x,y+(i%2?4:8)]],ink.muted,1.2);
+    if(i%2===0)label(ctx,String(i*25),x,y+18,{size,align:"center"});
+  }
+}
+
+function packet(ctx,x,y,color,r=1) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(r,r);
+  ctx.fillStyle = color+"38";
+  ctx.beginPath();
+  ctx.ellipse(0,0,9,5,0,0,tau);
+  ctx.fill();
+  for (const [a,b] of [[-5,-1],[-2,2],[3,-2],[5,1]]) disc(ctx,a,b,1.8,color);
+  particle(ctx,0,0,2.8,color);
+  ctx.restore();
+}
+
+const frac=x=>x-Math.floor(x);
+function orbit(c,x,y,a,b,color,width=1) {
+  c.beginPath(); c.ellipse(x,y,a,b,0,0,tau); c.strokeStyle=color; c.lineWidth=width; c.stroke();
 }

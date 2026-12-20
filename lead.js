@@ -262,7 +262,8 @@ function select(){
   related.hidden=stage<8||id==="dump";
   related.href=preferenceLink("principles.html#"+name.toLowerCase());
   related.textContent=name+lang(" 검출기 구조 · pp 사건 예시 ↗"," detector · pp event examples ↗");
-  const refs=s.refs||[[s.ref===1?"Waagaard et al. · Fig. 2":"CERN · "+s.name,sources[s.ref]]];
+  const refs=s.refs?.slice()||[[s.ref===1?"Waagaard et al. · Fig. 2":"CERN · "+s.name,sources[s.ref]]];
+  if(id==="ps")refs.push([lang("공통 원리 · RF 공동과 위상","Fundamentals · RF cavity and phase"),preferenceLink("fundamentals.html#rf-cavity")]);
   const evidence=byId("evidence");
   evidence.replaceChildren();
   evidence.hidden=refs.length===1;
@@ -447,10 +448,6 @@ freeze.onclick=()=>filling?byId("slotPlay").click():setLeadPaused(!paused);
 reduced.addEventListener("change",()=>{if(reduced.matches) paused=true;playback();schedule();});
 window.addEventListener("hashchange",select);
 
-const frac=x=>x-Math.floor(x);
-function orbit(c,x,y,a,b,color,width=1) {
-  c.beginPath(); c.ellipse(x,y,a,b,0,0,tau); c.strokeStyle=color; c.lineWidth=width; c.stroke();
-}
 // Use one clock per octant. Both beams reach the same IP at the same instant.
 function bunchPosition(u,dir){
   const sector=frac(u/8)*8;
@@ -473,47 +470,11 @@ function drawRepresentativeIons(c,t,state){
     return;
   }
   if(stage===7&&!state.station){
-    const {now,fieldFraction}=model.lhcState(t,state.proton);
-    for(const [i,beam] of injectionSites.entries()){
-      for(let j=0;j<4;j++){
-        const age=model.injectionAge(now,i,j);
-        if(age< -1.1){
-          particle(c,...atLoop(spsRoute,beam.spsExit+(age+1.1)/2.1),2.4,beam.color);
-        }else if(age<0){
-          particle(c,...transferRoutes[i].at(1+age/1.1),2.5,beam.color);
-        }else{
-          const u=beam.progress+beam.direction*age*model.turnsPerSecond;
-          particle(c,...atLoop(lhcRoute,u,beam.direction*3),2.7,beam.color);
-        }
-      }
-    }
-    if(now>4){
-      c.save();
-      c.globalAlpha*=fieldFraction*.55;
-      drawRoute(c,lhcRoute,ink.field,2.5);
-      c.restore();
-    }
+    leadDiagrams.drawLhcMap(c,t,state.proton);
     return;
   }
   if(stage===9){
-    const {age}=model.dumpState(t);
-    const p6=siteProgress(6);
-    for(const beam of injectionSites){
-      const d=beam.direction;
-      // Schematic tangent from P6; not a surveyed position for the dump block.
-      const [x,y]=atLoop(lhcRoute,p6,3*d);
-      const [ax,ay]=atLoop(lhcRoute,p6+d*.008,3*d);
-      const a=Math.atan2(ay-y,ax-x)+d*.33;
-      const end=[x+66*Math.cos(a),y+66*Math.sin(a)];
-      traced(c,[[x,y],end],beam.color+"85",1.8);
-      orbit(c,...end,6,6,beam.color);
-      for(let j=0;j<model.dumpCount;j++){
-        const dt=age(j);
-        if(dt<0)particle(c,...atLoop(lhcRoute,p6+d*dt*model.turnsPerSecond,d*3),2.4,beam.color);
-        else if(dt<1.65)particle(c,mix(x,end[0],dt/1.65),mix(y,end[1],dt/1.65),2.5,beam.color);
-        else disc(c,...end,4,ink.amber);
-      }
-    }
+    beamDump.map(c,t);
     return;
   }
   if(stage<7&&!overview)return;
