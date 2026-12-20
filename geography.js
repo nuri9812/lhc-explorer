@@ -148,10 +148,10 @@ function drawMapKey(context, size, visibleWidth, visibleHeight, zoom) {
   label(context, `${distance} km`, left + scaleBar / 2, bottom - 17, { align: "center", size, color: ink.muted });
 }
 
-function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
+function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp, writeLabel = label) {
   if (zoom < 1.3) {
     for (const region of countryLabels) {
-      label(context, region.name, ...project(region.position), { color: ink.muted, size: size - 1, align: "center", bold: true });
+      writeLabel(context, region.name, ...project(region.position), { color: ink.muted, size: size - 1, align: "center", bold: true });
     }
   }
 
@@ -174,7 +174,7 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
     drawRoute(context, path, color, 1.65);
     context.restore();
     const [x, y] = path.at(.51);
-    label(context, injectionSites[index].name, x + (index ? 8 : -8), y + 6,
+    writeLabel(context, injectionSites[index].name, x + (index ? 8 : -8), y + 6,
       { color, size: size - 1, align: index ? "left" : "right" });
   });
 
@@ -183,13 +183,13 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
   disc(context, mx, my, 9, ink.rail);
   disc(context, mx, my, 5, mapColor);
   traced(context, [[mx - 3, my + 5], [mx - 21, my + 19]], ink.line);
-  label(context, "CERN Meyrin", mx - 24, my + 26, { size, align: "right", color: ink.white });
+  writeLabel(context, "CERN Meyrin", mx - 24, my + 26, { size, align: "right", color: ink.white });
 
   const spsLabel = project([46.2463, 6.0526]);
-  label(context, "SPS", ...spsLabel, { align: "center", color: onSps ? mapColor : ink.white, size, bold: true });
+  writeLabel(context, "SPS", ...spsLabel, { align: "center", color: onSps ? mapColor : ink.white, size, bold: true });
   if (zoom < 1.7) {
-    label(context, "LHC", 244, 166, { size: 31 / zoom, align: "center", color: ink.white, bold: true });
-    label(context, "26.7 km", 244, 194, { size, align: "center", color: ink.muted });
+    writeLabel(context, "LHC", 244, 166, { size: 31 / zoom, align: "center", color: ink.white, bold: true });
+    writeLabel(context, "26.7 km", 244, 194, { size, align: "center", color: ink.muted });
   }
 
   for (const site of lhcSites) {
@@ -212,6 +212,6 @@ function drawMapBase(context, phase, onSps, onLhc, size, zoom, activeIp) {
     context.lineWidth = 1.2;
     context.strokeRect(-half, -half, half * 2, half * 2);
     context.restore();
-    label(context, site.name, x + site.dx / zoom, y + site.dy / zoom, { size, align: site.align, color, bold: isIP });
+    writeLabel(context, site.name, x + site.dx / zoom, y + site.dy / zoom, { size, align: site.align, color, bold: isIP });
   }
 }

@@ -10,9 +10,14 @@
   <script src="translations.js" defer></script>
   <script src="shared.js" defer></script>
   <link rel="stylesheet" href="journey.css">
+  <link rel="stylesheet" href="pbpb.css">
   <script src="geography.js" defer></script>
   <script src="filling.js" defer></script>
   <script defer src="lead-data.js"></script>
+  <script defer src="lead-after.js"></script>
+  <script defer src="motion/index.js"></script>
+  <script defer src="lead-map.js"></script>
+  <script defer src="motion/lead-diagrams.js"></script>
   <script defer src="lead.js"></script>
 </head>
 <body class="dashboard">
@@ -21,18 +26,85 @@
     <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>LHC <span>EXPLORER</span></a>
     <nav aria-label="주 메뉴"><a id="simTab" href="pbpb.html">빔 시뮬레이션</a><a id="detailTab" href="#details">Details</a><a href="fundamentals.html">공통 원리</a><a href="settings.html">Settings</a><a href="references.html">References</a></nav></div></header>
 <main class="frame">
-<section class="intro simulation-intro"><div><h1>납 이온의 여정</h1><p class="lede">납 증기에서 시작해 핵자쌍당 5.36 TeV로 충돌하기까지.</p></div>
-<p class="visualization-note" hidden></p>
-<div class="run-tag"><strong>²⁰⁸Pb · RUN 3</strong><a href="index.html">가속기 선택 ↗</a></div></section>
-<nav class="steps" id="ionSteps" aria-label="운전 단계별 기술"></nav>
-<div class="ip-options" id="ports" hidden></div>
-<div class="beam-tools"><button id="overview" class="map-toggle">전체 지도</button><button id="freeze" class="map-toggle">일시정지</button><span id="legend"></span></div>
-<section id="fill" data-species="pbpb" hidden></section>
-      <div class="ion-layout">
-<section class="site-map"><h2>CERN · PbPb</h2><canvas id="ionMap" width="490" height="456" aria-label="CERN · Linac3 → LEIR → PS → SPS → LHC"></canvas><p id="mapNote"></p></section>
-<section class="closeup"><h2 id="diagramTitle"></h2><canvas id="ionView" width="440" height="288"></canvas><label id="adjust"><span></span><input type="range" min="0" max="100" value="50"><output></output></label><p id="result" hidden></p><p id="caption"></p></section>
-<aside class="ion-read"><small id="charge"></small><h2 id="headline"></h2><p id="summary"></p><strong id="metric"></strong><p id="meaning"></p><a class="text-link" id="more" href="#details">단계 상세 보기</a></aside>
-</div>
-<section id="details" hidden><h2 id="detailTitle"></h2><div id="notes"></div></section>
-<footer class="footer"><a id="related" hidden></a><a id="source"></a><a href="references.html#lead">References · PbPb ↗</a><a id="nextStage"></a></footer>
+  <section class="intro simulation-intro">
+    <div><h1>납 이온의 여정</h1><p class="lede"><span id="journeyScope"></span> <a href="#ip-cms" id="toIP"></a></p></div>
+    <p class="visualization-note" hidden></p>
+    <div class="run-tag"><strong>²⁰⁸Pb · RUN 3</strong><a href="index.html">가속기 선택 ↗</a></div>
+  </section>
+  <nav id="ionSteps" aria-label="운전 단계별 기술"></nav>
+  <div class="ion-jump">
+    <button id="previousIon" type="button">←</button>
+    <select id="jump" aria-label="단계"></select>
+    <button id="nextIon" type="button">→</button>
+  </div>
+
+  <section class="lead-scene" aria-labelledby="diagramTitle">
+    <div id="afterIP" role="group" hidden>
+      <button type="button" data-view="ip"></button>
+      <button type="button" data-view="trigger"></button>
+      <button type="button" data-view="dump"></button>
+    </div>
+    <header class="lead-tools">
+      <h2 id="diagramTitle"></h2>
+      <span id="charge"></span>
+      <div id="ports" hidden></div>
+      <button type="button" id="freeze"></button>
+      <button type="button" id="overview"></button>
+    </header>
+    <div class="lead-plate">
+      <div class="process">
+        <canvas id="ionView" role="img" aria-describedby="caption"></canvas>
+      </div>
+      <div class="locator">
+        <canvas id="ionMap" role="img" aria-describedby="mapNote"></canvas>
+        <span id="location"></span>
+      </div>
+    </div>
+    <div class="lead-inputs" id="triggerInputs" role="group" aria-labelledby="exampleName" hidden>
+      <strong id="exampleName"></strong>
+      <label><input type="checkbox" checked>HF−</label>
+      <label><input type="checkbox" checked>HF+</label>
+      <label><input type="checkbox" checked>ZDC ≥ 1 n</label>
+      <output id="exampleResult"></output>
+    </div>
+    <div class="lead-inputs" id="dumpInputs" hidden>
+      <label for="dumpReason" id="reasonLabel"></label>
+      <select id="dumpReason"><option value="end"></option><option value="protect"></option></select>
+      <output id="dumpResult" for="dumpReason"></output>
+    </div>
+    <div class="lead-controls">
+      <label id="adjust"><span></span><input type="range" min="0" max="100"><output></output></label>
+      <p id="result"></p>
+    </div>
+  </section>
+  <section id="fill" data-species="pbpb" hidden></section>
+
+  <section class="lead-read" aria-labelledby="headline">
+    <div>
+      <h2 id="headline" aria-live="polite"></h2>
+      <p id="summary"></p>
+      <a id="more" aria-controls="details"></a>
+    </div>
+    <div>
+      <strong id="metric"></strong>
+      <p id="meaning"></p>
+      <p id="caption"></p>
+    </div>
+    <div>
+      <p id="legend"></p>
+      <p id="mapNote"></p>
+    </div>
+  </section>
+
+  <section id="details" hidden>
+    <h2 id="detailTitle"></h2>
+    <div id="notes"></div>
+  </section>
+  <footer class="footer">
+    <a id="related" hidden></a>
+    <a id="citation"></a>
+    <span id="evidence" hidden></span>
+    <a href="references.html#lead">References · PbPb ↗</a>
+    <a id="nextStage"></a>
+  </footer>
 </main></body></html>
