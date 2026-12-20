@@ -58,7 +58,7 @@ const ions = [
     caption:lang("냉각 세기를 바꿔 같은 방향으로 달리는 이온들의 퍼짐을 비교하세요.","Adjust cooling to compare the spread of co-moving ions."),
     notes:[
       lang("약 2.5 m 구간에서 납 이온과 평균 속도가 같은 차가운 전자 빔을 겹칩니다. 전자의 무작위 속도 분포가 좁다는 뜻입니다.","Over about 2.5 m, electrons with the same mean velocity as the ions overlap the beam. Cold means a narrow random velocity distribution."),
-      lang("쿨롱 상호작용이 이온의 무작위 운동 에너지를 전자로 전달합니다. 전자는 계속 교체되며 빔의 에미턴스가 작아집니다.","Coulomb interactions transfer random kinetic energy to the continuously renewed electrons, reducing ion beam emittance."),
+      lang("쿨롱 상호작용이 이온의 무작위 운동 에너지를 전자로 전달합니다. 전자는 계속 교체되며 빔의 에미턴스가 작아집니다.","Coulomb interactions transfer random kinetic energy from ions to electrons. The electrons are continuously replaced, reducing the ion beam emittance."),
       lang("축적 단계의 냉각과 이후의 가속은 다른 조작입니다. 전자 냉각은 중심 운동량을 크게 줄이거나 전하를 중화하는 과정이 아닙니다.","Cooling during accumulation and subsequent acceleration are separate operations. Cooling reduces spread while preserving mean momentum and the selected charge state.")
     ]
   },
@@ -71,7 +71,7 @@ const ions = [
     notes:[
       lang("한 안정 위상 주변에 입자를 가두는 영역을 RF 버킷이라 부릅니다. 버킷 안에서는 도착 시각과 에너지 오차가 함께 진동합니다.","An RF bucket traps particles around a stable phase. Arrival-time and energy deviations oscillate together inside it."),
       lang("기본파의 전압을 낮추면서 두 배 주파수 성분을 키우면 한 버킷 안의 분포가 둘로 나뉩니다. 위상 정렬이 어긋나면 자식 번치의 세기가 달라집니다.","Reducing the fundamental while raising the second harmonic divides the distribution. A phase error can leave unequal daughter populations."),
-      lang("검출기에서 본 교차율은 번치 수만으로 결정되지 않습니다. 어느 슬롯이 채워지고 상대 빔의 어느 슬롯과 짝을 이루는지도 필요합니다.","A detector’s crossing rate depends on populated slots and their partners in the other beam as well as the bunch count.")
+      lang("검출기에서 본 교차율은 번치 수만으로 결정되지 않습니다. 어느 슬롯이 채워지고 상대 빔의 어느 슬롯과 짝을 이루는지도 필요합니다.","The bunch count alone does not determine a detector’s crossing rate. The filled slots must meet occupied slots in the other beam at that detector.")
     ]
   },
   {

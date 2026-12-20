@@ -1,6 +1,6 @@
 "use strict";
 
-const themeBackgrounds = { dark: "#101414", light: "#f1efe7", blue: "#091629", copper: "#1c1816" };
+const themeBackgrounds = { light: "#F7F5F0", dark: "#0D0F12" };
 const preferenceThemes = Object.keys(themeBackgrounds);
 const animationModes = ["optimized", "realistic"];
 const preferenceLanguages = ["ko", "en"];
@@ -15,7 +15,7 @@ try {
 }
 const preferences = {
   animation: [preferenceUrl.searchParams.get("animation"), storedPreferences.animation].find(value => animationModes.includes(value)) ?? "optimized",
-  theme: [preferenceUrl.searchParams.get("theme"), storedPreferences.theme].find(value => preferenceThemes.includes(value)) ?? "dark",
+  theme: [preferenceUrl.searchParams.get("theme"), storedPreferences.theme].find(value => preferenceThemes.includes(value)) ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
   language: [preferenceUrl.searchParams.get("lang"), storedPreferences.language].find(value => preferenceLanguages.includes(value)) ?? "ko",
 };
 const appLocale = preferences.language === "en" ? "en-US" : "ko-KR";
@@ -77,7 +77,7 @@ function updatePreferenceLinks() {
           const stage = (preferenceUrl.searchParams.get("stage") || "").replace(/-details$/, "");
           const fallback = back === "pbpb.html" ? "ip-cms" : "target";
           url.hash = details ? (stage && stage !== "overview" && stage !== "all" ? stage : fallback) + "-details" : stage;
-          if(back === "jparc.html") link.textContent = details ? "Details" : "J-PARC";
+          if(back === "jparc.html") link.textContent = details ? (preferences.language === "ko" ? "상세" : "Details") : "J-PARC";
         } else link.textContent = back === "index.html" ? tr("가속기 선택") : "J-PARC";
       }
       link.href = preferenceLink(url.href);
@@ -110,7 +110,39 @@ function translateDocument() {
 applyPreferences();
 savePreferences();
 document.addEventListener("DOMContentLoaded", () => {
+  const header = document.querySelector(".masthead");
+  const english = preferences.language === "en";
+  const names = { Details:"상세", Settings:"설정", References:"참고문헌" };
+  for (const a of document.querySelectorAll(".masthead nav a")) {
+    if (!english && names[a.textContent]) a.textContent = names[a.textContent];
+  }
   translateDocument();
+  if (header) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "theme-switch";
+    toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g><path class="moon" d="M21 14A9 9 0 0 1 10 3a8 8 0 0 0 11 11Z"/></svg>';
+    header.append(toggle);
+    const describe = () => {
+      const dark = preferences.theme === "dark";
+      toggle.title = english ? (dark ? "Light theme" : "Dark theme") : (dark ? "밝은 테마" : "어두운 테마");
+      toggle.setAttribute("aria-label", toggle.title);
+    };
+    describe();
+    toggle.onclick = () => {
+      preferences.theme = preferences.theme === "dark" ? "light" : "dark";
+      const option = document.querySelector('[name="theme"][value="'+preferences.theme+'"]');
+      if (option) option.checked = true;
+      applyPreferences();
+      savePreferences();
+      const url = preferenceLink(location.href);
+      updatePreferenceLinks();
+      try { history.replaceState(null, "", url); } catch { location.replace(url); }
+      describe();
+      window.dispatchEvent(new Event("palettechange"));
+    };
+    document.querySelector("#preferences-form")?.addEventListener("change", () => queueMicrotask(describe));
+  }
   updatePreferenceLinks();
   const form = document.getElementById("preferences-form");
   if (!form) return;

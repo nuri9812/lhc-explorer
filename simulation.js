@@ -342,7 +342,7 @@ function drawMap(index) {
 function drawMapBeams(context) {
   if(filling) return filling.map(context);
   const sourcePulse = .5 + .5 * Math.cos(frame.stages[0].progress * tau * 2);
-  particle(context, ...meyrin, 2 + 1.8 * sourcePulse, mapColor);
+  particle(context, ...meyrin, 2 + 1.8 * sourcePulse, ink.ion);
   for (const bunch of frame.psBunches) {
     if (bunch.toSps !== undefined) particle(context, ...meyrinToSps.at(bunch.toSps), representativeRadius, bunch.beam.color);
   }
@@ -406,7 +406,7 @@ function drawIonSource(context, progress, size, extracting) {
     particle(context, ...beam.at(progress), 4.5, ink.cyan);
     particle(context, ...electron.at(progress), 3.3, ink.amber);
   } else {
-    particle(context, ...gas.at(Math.min(1, progress * 2)), 3.7, mapColor);
+    particle(context, ...gas.at(Math.min(1, progress * 2)), 3.7, ink.ion);
     if (progress > .4) particle(context, mix(102, 133, (progress - .4) / .6), axis, 4, ink.cyan);
   }
 }
@@ -427,10 +427,10 @@ function drawLinac(context, progress, size) {
   }
   arrow(context, end, axis, 0, ink.cyan, 8);
   for (let i = 4; i >= 0; i--) {
-    if (head - i * 5 >= from) particle(context, head - i * 5, axis, i ? 1.6 : 4.4, mapColor);
+    if (head - i * 5 >= from) particle(context, head - i * 5, axis, i ? 1.6 : 4.4, ink.ion);
   }
   label(context, "LINAC4 · RF SECTIONS", 168, 29, { align: "center", size, color: ink.white, bold: true });
-  label(context, "RFQ", from, 147, { size, color: mapColor });
+  label(context, "RFQ", from, 147, { size, color: ink.ion });
   label(context, "160 MeV", end - 1, 147, { align: "right", size, color: ink.cyan });
 }
 
@@ -492,9 +492,9 @@ const boosterRings = [4, 3, 2, 1].map((number, index) => {
 
 function drawBooster(context, progress, size) {
   const infeed = [[12, 95], boosterDistributor];
-  rail(context, infeed, mapColor);
+  rail(context, infeed, ink.ion);
   moduleBlock(context, boosterDistributor[0] - 3, 88, 6, 14, progress >= .10 && progress <= .28);
-  label(context, "H⁻", 14, 76, { size, color: mapColor });
+  label(context, "H⁻", 14, 76, { size, color: ink.ion });
   label(context, tr("분배"), 31, 115, { size: size - 1, align: "center" });
   label(context, tr("박막"), 65, 170, { size: size - 1, align: "center" });
   label(context, "PSB", boosterRingX, 19, { size, align: "center", color: ink.cyan, bold: true });
@@ -515,7 +515,7 @@ function drawBooster(context, progress, size) {
     label(context, `R${number}`, boosterRingX, y, { size: size - 1, color: ink.muted, align: "center" });
 
     if (injected >= 0 && injected < boosterInletTime) {
-      particle(context, ...inlet.at(injected / boosterInletTime), representativeRadius, timeSinceFoil < 0 ? mapColor : ink.cyan);
+      particle(context, ...inlet.at(injected / boosterInletTime), representativeRadius, timeSinceFoil < 0 ? ink.ion : ink.cyan);
     } else if (injected >= boosterInletTime && extracted < 0) {
       const turn = (injected - boosterInletTime) / (extraction - injection - boosterInletTime);
       const angle = Math.PI + turn * 1.5 * tau;
@@ -543,7 +543,7 @@ function drawBooster(context, progress, size) {
   for (const position of particles) particle(context, ...position, representativeRadius, ink.cyan);
 
   if (progress < .14) {
-    particle(context, mix(infeed[0][0], boosterDistributor[0], progress / .14), 95, 3.8, mapColor);
+    particle(context, mix(infeed[0][0], boosterDistributor[0], progress / .14), 95, 3.8, ink.ion);
   }
 
   const status = progress < .31 ? tr("H⁻ 분배 · 링별 탄소 박막에서 전하 교환")
@@ -603,7 +603,7 @@ function drawSps(context, size) {
   arrow(context, ...spsDiagramInlet.at(.38), -.26, ink.muted, 7);
   label(context, tr("PS → SPS 주입"), 24, 174, { size: size - 1, color: ink.white });
   traced(context, spsDiagramRing, ink.rail, 8);
-  traced(context, spsDiagramRing, mapColor, 1.7);
+  traced(context, spsDiagramRing, ink.ion, 1.7);
 
   spsDiagramExits.forEach((exit, index) => {
     const { beam, records } = frame.lines[index];
@@ -902,6 +902,7 @@ for (const button of collisionButtons) {
     selectMapArea(phases.indexOf(phaseById.collision));
   });
 }
+window.addEventListener("inkchange", update);
 new ResizeObserver(() => drawMap(renderedPhase)).observe(mapCanvas);
 new ResizeObserver(() => drawMachine(renderedPhase)).observe(machineCanvas);
 new ResizeObserver(() => drawBunchView(renderedPhase)).observe(bunchCanvas);

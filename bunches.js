@@ -16,7 +16,6 @@ const bunchDescriptions = {
 const bunchLeft = 16;
 const bunchRight = 316;
 const bunchCenter = 166;
-const bunchPurple = ink.ion;
 
 function bunchAxis(context, y) {
   traced(context, [[bunchLeft, y], [bunchRight, y]], ink.line);
@@ -60,14 +59,14 @@ function drawIonDensity(context, stage, progress, size) {
       const drift = Math.sin(progress * tau + index) * 3;
       const x = 64 + (index * 53) % 208 + drift;
       const y = 34 + (index * 19) % 32;
-      disc(context, x, y, 1.1 + index % 3 * .48, bunchPurple);
+      disc(context, x, y, 1.1 + index % 3 * .48, ink.ion);
     }
     label(context, tr("H⁻ · 번치 형성 전"), bunchCenter, 92, { size, align: "center" });
   } else if (stage === "extraction") {
     const start = mix(49, 100, progress);
-    densityTrace(context, axis, x => 30 * clamp(Math.min((x - start) / 20, (start + 193 - x) / 20), 0, 1), bunchPurple);
+    densityTrace(context, axis, x => 30 * clamp(Math.min((x - start) / 20, (start + 193 - x) / 20), 0, 1), ink.ion);
     label(context, tr("H⁻ 빔 펄스"), bunchCenter, 92, { size, align: "center" });
-    arrow(context, bunchRight, axis, 0, bunchPurple);
+    arrow(context, bunchRight, axis, 0, ink.ion);
   } else {
     const split = clamp(progress * 1.75, 0, 1);
     const chopped = progress > .72;
@@ -75,7 +74,7 @@ function drawIonDensity(context, stage, progress, size) {
     const centers = chopped ? positions.filter((_, index) => index < 5 || index > 8) : positions;
     const width = mix(12, 3.1, split);
     const height = mix(24, 30, split);
-    bunchPeaks(context, axis, centers, width, height, bunchPurple);
+    bunchPeaks(context, axis, centers, width, height, ink.ion);
     if (chopped) {
       label(context, tr("초퍼가 만든 빈 구간"), 174, 23, { size: size - 1, align: "center" });
     }

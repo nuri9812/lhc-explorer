@@ -16,14 +16,18 @@ const leadMap=(()=>{
   const anchors=[source,[170,332],first,leir.at(.18),ps.at(.25),last];
   const center=[mapWidth/2,mapHeight/2];
 
-  function focus(step,ip,overview){
+  let level=0;
+  function resetZoom(){level=0;}
+  function zoomBy(delta){level=clamp(level+delta,-2,3);}
+  function focus(step,ip,overview,point){
     const local=step<6&&!overview;
     const target=overview?overviewCamera:local?meyrinCamera:
+      point?{center:point.center,zoom:2.6}:
       step===6?phaseCameras.sps:step===7?phaseCameras.injection:collisionCamera({ip});
-    const point=anchors[step]||center;
+    const anchor=anchors[step]||center;
     // Interpolate both views independently while dissolving between them.
     const zoom=[1.14,1.22,1.31,1.27,1.23,1.18][step]||1;
-    const inset=[mix(center[0],point[0],.36),clamp(mix(center[1],point[1],.24),211,238)];
+    const inset=[mix(center[0],anchor[0],.36),clamp(mix(center[1],anchor[1],.24),211,238)];
     camera.aim([...target.center,target.zoom,...inset,local?zoom:.86,local?1:0]);
     byId("location").classList.toggle("schematic",local);
     if(local)return {
@@ -34,7 +38,7 @@ const leadMap=(()=>{
     const name=step===6?"SPS":step===7?"TI2 / TI8":"CERN · LHC";
     const key=lang("북쪽이 위입니다. Meyrin의 Linac3·LEIR·PS는 한 지점으로 묶었습니다. ","North up. Linac3, LEIR and PS share a Meyrin marker. ");
     return {
-      title:overview?lang("CERN · 전체 지도","CERN · full map"):name,
+      title:overview?lang("CERN · 전체 지도","CERN · full map"):point?.name||name,
       note:key+(filling?lang("색 띠는 실제 슬롯에 배치한 번치 열입니다. 주입과 램프 도식은 별도 운전 단계입니다.","Bands represent filled slots. The injection and ramp diagrams show separate phases."):
         lang("점은 대표 번치입니다. 주입과 충돌은 실제로 서로 다른 시간에 일어납니다.","Dots represent bunches. Injection and collisions occur at different times in a real fill."))
     };
@@ -76,6 +80,8 @@ const leadMap=(()=>{
       ["LEIR",350,287],["PS",191,166],[lang("두 번째 박막","Second foil"),311,127],["SPS",424,90]
     ];
     for(const [i,[name,x,y]] of labels.entries()){
+      const w=Math.max(name.length*size*.75,44);
+      inspect.box(c,x-w/2,y-size,w,2*size,...destination(i));
       backedLabel(c,name,x,y,{align:"center",bold:i===stage,size,color:i===stage?ink.cyan:ink.white});
     }
   }
@@ -90,8 +96,34 @@ const leadMap=(()=>{
     label(c,name,x,y,options);
   }
 
+  function destination(i,p=port,point=null){
+    const s=journey[i];
+    const title=point?.name||(i===8?ports[p][0]+" · IP"+ports[p][1]:s.name);
+    const body=i===8?ports[p][2]:i===11?leadDump.intro:s.intro;
+    return [stepNumber(i===8?experimentStep(p):i)+" · "+title,point?.note||body,
+      ()=>go(i===8?experimentStep(p):i,detail,p,point)];
+  }
+  function siteData(site){
+    const p=ports.findIndex(v=>v[1]===site.id);
+    if(p!==-1)return destination(8,p);
+    if(site.id===6)return destination(11);
+    const point={name:site.name,center:project(site.position),id:site.id};
+    point.title=site.id===4?lang("고주파 가속","RF acceleration"):lang("빔 정리","Collimation");
+    point.note=site.id===4?
+      lang("고주파 전기장이 번치의 도착에 맞춰 방향을 바꿉니다. 가속 구간을 지날 때 납 핵이 에너지를 얻습니다.","The radio-frequency field oscillates in time with the bunches. Lead nuclei gain energy when they cross during the accelerating phase."):
+      lang("콜리메이터가 빔의 바깥쪽 입자를 가로채 초전도 자석을 보호합니다.","Collimators intercept halo particles to protect superconducting magnets.");
+    return destination(7,port,point);
+  }
+  function labelData(name){
+    const site=lhcSites.find(s=>name===s.name);
+    if(site)return siteData(site);
+    const i=injectionSites.findIndex(site=>site.name===name);
+    if(i>=0)return destination(7,port,{name,center:transferRoutes[i].at(.52)});
+    return destination(name==="SPS"?6:name.includes("Meyrin")?0:7);
+  }
   function markers(ip){
     if(stage<6)return [meyrin];
+    if(mapPoint)return [mapPoint.center];
     if(stage===6)return [spsRoute.at(.37)];
     if(stage===7)return transferRoutes.map(r=>r.at(.52));
     return [project(lhcSites[ip-1].position)];
@@ -99,7 +131,7 @@ const leadMap=(()=>{
 
   function connect(c,points,surface,progress){
     const {visibleWidth:w,visibleHeight:h,cssScale}=surface;
-    const mobile=canvas.parentElement.offsetTop>0;
+    const mobile=canvas.getBoundingClientRect().left<=byId("ionView").getBoundingClientRect().left;
     const left=center[0]-w/2,top=center[1]-h/2;
     const start=mobile?[center[0],top]:[left,center[1]];
     const elbow=mobile?[start[0],top+h*.11]:[left+w*.12,start[1]];
@@ -124,23 +156,31 @@ const leadMap=(()=>{
     if(!surface)return;
     const {context:c,cssScale,visibleWidth,visibleHeight}=surface;
     const {frame,progress}=camera.sample(now);
-    const [gx,gy,z,panX,panY,scale,blend]=frame;
+    inspect.begin(c);
+    const [originX,originY,baseZoom,panX,panY,scale,blend]=frame;
+    const target=markers(journey[stage].id==="dump"?6:ports[port][1])[0];
+    const weight=overview?clamp(level/3,0,1):0;
+    const gx=mix(originX,target[0],weight),gy=mix(originY,target[1],weight);
+    const factor=1.25**level;
+    const z=baseZoom*factor;
     // Keep the two ends of the schematic legible in the narrower viewport.
     const compact=visibleWidth<650;
-    const k=Math.min(scale,visibleWidth/465,compact?1.12:1.3);
+    const k=Math.min(scale,visibleWidth/465,compact?1.12:1.3)*factor;
     const half=visibleWidth/(2*k);
-    const sx=clamp(panX,453-half,half+15);
-    const sy=compact?clamp(panY,202,224):panY;
-    const ip=branch==="dump"?6:ports[port][1];
-    const size=clamp(12/cssScale,12,19);
+    const sx=level>0?anchors[stage]?.[0]??panX:clamp(panX,453-half,half+15);
+    const sy=level>0?anchors[stage]?.[1]??panY:compact?clamp(panY,202,224):panY;
+    const {id}=journey[stage];
+    const ip=id==="dump"?6:ports[port][1];
+    const size=clamp(12/cssScale,12,26);
     const captions=[];
     function queueLabel(context,name,x,y,options){
       if(name==="26.7 km"&&z>1.3)return;
+      if(cssScale<.68&&!/^(IP|P[3467]|SPS|CERN Meyrin|LHC)/.test(name))return;
       const site=lhcSites.find(site=>site.name===name);
       if(site){
         // Scale the label offset with the highlighted diamond rather than
         // keeping it fixed when zooming into an interaction point.
-        const pad=site.id===ip&&stage===8&&!overview?1.28:.5;
+        const pad=site.id===ip&&stage>=8&&!overview?1.28:cssScale<.68?.85:.5;
         x+=site.dx*pad;
         y+=site.dy*pad;
       }
@@ -152,7 +192,11 @@ const leadMap=(()=>{
       const w=font*.63*name.length;
       const left=x-(align==="center"?w/2:align==="right"?w:0);
       const limit=visibleWidth/(2*z);
-      if(left<gx-limit+2||left+w>gx+limit-2||Math.abs(y-gy)+font*.75>visibleHeight/(2*z))return;
+      const halfHeight=visibleHeight/(2*z);
+      if(Math.abs(y-gy)>halfHeight+font||left+w<gx-limit||left>gx+limit)return;
+      // Keep the names of edge sites (e.g. IP5) clickable at phone widths.
+      x+=clamp(left,gx-limit+3/z,gx+limit-w-3/z)-left;
+      y=clamp(y,gy-halfHeight+font,gy+halfHeight-font);
       captions.push([name,x,y,options]);
     }
     function layer(x,y,zoom,alpha){
@@ -164,9 +208,9 @@ const leadMap=(()=>{
     }
     if(blend<1){
       layer(gx,gy,z,1-blend);
-      drawMapBase(c,stage===8&&branch!=="dump"?"collision":stage===7?"injection":"",true,true,size/z,z,ip,queueLabel);
-      if(branch!=="dump"){
-        if(filling&&branch==="ip")filling.map(c);
+      drawMapBase(c,stage>=8&&id!=="dump"?"collision":stage===7?(mapPoint?.id?mapPoint.id===4?"ramp":"":"injection"):"",true,true,size/z,z,ip,queueLabel);
+      if(id!=="dump"){
+        if(filling&&stage<ions.length)filling.map(c);
         else drawRepresentativeIons(c,t);
       }
       c.restore();
@@ -187,16 +231,55 @@ const leadMap=(()=>{
       center[1]+(local?(y-sy)*k:(y-gy)*z)
     ]);
     connect(c,locations,surface,progress);
-    if(blend<1){
+    if(blend<.5){
       layer(gx,gy,z,1-blend);
-      for(const caption of captions)backedLabel(c,...caption);
+      // Register paths after applying exactly the same camera as the ink.
+      const r=18/(cssScale*z);
+      for(const [path,i,name] of [[lhcRoute,7,"LHC"],[spsRoute,6,"SPS"],...transferRoutes.map((p,j)=>[p,7,injectionSites[j].name])]){
+        const data=destination(i);
+        // Use the inverse of the painted frame, not the camera's final
+        // target: a tap during the zoom must select the visible arc.
+        const inverse=c.getTransform().inverse();
+        data[2]=e=>{
+          const box=canvas.getBoundingClientRect();
+          const pixel=new DOMPoint((e.clientX-box.left)*canvas.width/box.width,(e.clientY-box.top)*canvas.height/box.height);
+          const {x,y}=pixel.matrixTransform(inverse);
+          go(i,detail,port,{center:[x,y],name});
+        };
+        const tube=new Path2D();
+        const count=Math.ceil(path.length*z*cssScale/9);
+        const side=sign=>Array.from({length:count+1},(_,n)=>path.at(n/count,sign*r*.55));
+        for(const [x,y] of side(1).concat(side(-1).reverse()))tube.lineTo(x,y);
+        tube.closePath();
+        inspect.region(c,tube,...data);
+      }
+      // Names and symbols both open the same destination.
+      for(const caption of captions){
+        backedLabel(c,...caption);
+        const [name,x,y,{size,align}]=caption, w=name.length*size*.68;
+        const data=labelData(name);
+        inspect.box(c,x-(align==="center"?w/2:align==="right"?w:0),y-size*.8,w,size*1.6,...data);
+      }
+      // Two passes protect the centres of adjacent sites from overlapping
+      // touch targets around Meyrin and ATLAS.
+      for(const radius of [r,r*.38]){
+        inspect.circle(c,...meyrin,radius,...destination(0));
+        for(const site of lhcSites)inspect.circle(c,...project(site.position),radius,...siteData(site));
+      }
       c.restore();
     }
-    if(blend>0){
+    if(blend>=.5){
       layer(sx,sy,k,blend);
+      const r=21/(cssScale*k);
+      anchors.forEach(([x,y],i)=>inspect.circle(c,x,y,r,...destination(i)));
+      inspect.circle(c,350,287,65,...destination(3));
+      inspect.circle(c,191,166,77,...destination(4));
+      inspect.box(c,98,316,137,32,...destination(1));
+      inspect.box(c,380,72,65,36,...destination(6));
       injectorLabels(c,size*1.08/k);
       c.restore();
     }
+    inspect.finish(c);
   }
-  return {focus,draw};
+  return {focus,draw,zoomBy,resetZoom};
 })();

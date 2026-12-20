@@ -38,4 +38,5 @@ function animate(ms){
 }
 reduced.addEventListener("change",()=>{if(!reduced.matches)requestAnimationFrame(animate);});
 window.addEventListener("resize",()=>render(0));
+window.addEventListener("inkchange",()=>{if(reduced.matches)render(0);});
 requestAnimationFrame(animate);

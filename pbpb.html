@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101414">
+  <meta name="theme-color" content="#F7F5F0">
   <title>LHC Explorer — PbPb</title>
   <script src="preferences.js"></script>
   <link rel="stylesheet" href="style.css">
@@ -24,87 +24,100 @@
 <header class="site-header">
   <div class="frame masthead">
     <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"></span>LHC <span>EXPLORER</span></a>
-    <nav aria-label="주 메뉴"><a id="simTab" href="pbpb.html">빔 시뮬레이션</a><a id="detailTab" href="#details">Details</a><a href="fundamentals.html">공통 원리</a><a href="settings.html">Settings</a><a href="references.html">References</a></nav></div></header>
-<main class="frame">
-  <section class="intro simulation-intro">
-    <div><h1>납 이온의 여정</h1><p class="lede"><span id="journeyScope"></span> <a href="#ip-cms" id="toIP"></a></p></div>
-    <p class="visualization-note" hidden></p>
-    <div class="run-tag"><strong>²⁰⁸Pb · RUN 3</strong><a href="index.html">가속기 선택 ↗</a></div>
-  </section>
-  <nav id="ionSteps" aria-label="운전 단계별 기술"></nav>
-  <div class="ion-jump">
-    <button id="previousIon" type="button">←</button>
-    <select id="jump" aria-label="단계"></select>
-    <button id="nextIon" type="button">→</button>
+    <button id="menu" aria-expanded="false" aria-controls="mainMenu" aria-label="주 메뉴">☰</button>
+    <nav aria-label="주 메뉴" id="mainMenu">
+      <a id="simTab" href="pbpb.html">빔 시뮬레이션</a><a id="detailTab" href="#details">상세</a>
+      <a href="fundamentals.html">공통 원리</a><a href="settings.html">설정</a><a href="references.html">참고문헌</a>
+    </nav>
+    <strong class="run">²⁰⁸Pb · RUN 3</strong>
+    <a class="selector" href="index.html">가속기 선택 ↗</a>
   </div>
-
-  <section class="lead-scene" aria-labelledby="diagramTitle">
-    <div id="afterIP" role="group" hidden>
-      <button type="button" data-view="ip"></button>
-      <button type="button" data-view="trigger"></button>
-      <button type="button" data-view="dump"></button>
-    </div>
-    <header class="lead-tools">
-      <h2 id="diagramTitle"></h2>
-      <span id="charge"></span>
-      <div id="ports" hidden></div>
-      <button type="button" id="freeze"></button>
-      <button type="button" id="overview"></button>
-    </header>
-    <div class="lead-plate">
-      <div class="process">
-        <canvas id="ionView" role="img" aria-describedby="caption"></canvas>
+</header>
+<main class="frame">
+  <nav id="ionSteps" aria-label="운전 단계별 기술"></nav>
+  <section class="lead-scene" aria-labelledby="headline">
+    <div class="plate drawing">
+      <div class="tools">
+        <h2 id="diagramTitle"></h2><span id="charge"></span>
+        <button id="freeze"></button>
       </div>
-      <div class="locator">
-        <canvas id="ionMap" role="img" aria-describedby="mapNote"></canvas>
-        <span id="location"></span>
+      <div class="canvas-box">
+        <canvas id="ionView" tabindex="0" aria-describedby="caption"></canvas>
+        <div id="flowSteps" role="group" hidden></div>
       </div>
+      <div class="tools lower">
+        <button id="explore" aria-expanded="false" aria-controls="parts"></button>
+        <button id="playAll" aria-controls="ionView" hidden></button>
+        <span id="liveValue"></span>
+      </div>
+      <div id="pfLayers" role="group" hidden></div>
+      <div id="parts" hidden></div>
     </div>
-    <div class="lead-inputs" id="triggerInputs" role="group" aria-labelledby="exampleName" hidden>
-      <strong id="exampleName"></strong>
-      <label><input type="checkbox" checked>HF−</label>
-      <label><input type="checkbox" checked>HF+</label>
-      <label><input type="checkbox" checked>ZDC ≥ 1 n</label>
-      <output id="exampleResult"></output>
-    </div>
-    <div class="lead-inputs" id="dumpInputs" hidden>
-      <label for="dumpReason" id="reasonLabel"></label>
-      <select id="dumpReason"><option value="end"></option><option value="protect"></option></select>
-      <output id="dumpResult" for="dumpReason"></output>
-    </div>
-    <div class="lead-controls">
-      <label id="adjust"><span></span><input type="range" min="0" max="100"><output></output></label>
-      <p id="result"></p>
+    <div class="plate locator">
+      <div class="tools">
+        <h2 id="location"></h2>
+        <button id="overview"></button>
+        <button id="zoomOut">−</button><button id="zoomIn">+</button>
+      </div>
+      <div class="canvas-box"><canvas id="ionMap" role="img" aria-describedby="mapNote"></canvas></div>
+      <div id="mapActions">
+        <div id="ports" role="group" hidden></div>
+      </div>
     </div>
   </section>
+  <section class="stage-bar">
+    <div class="headline">
+      <h1 id="headline" aria-live="polite"></h1>
+      <p id="brief"></p>
+    </div>
+    <div class="controls">
+        <div class="lead-inputs" id="recoInputs" hidden>
+          <label><span id="pfLabel"></span><select id="pfSpecies"></select></label>
+        </div>
+        <div class="lead-inputs" id="triggerInputs" role="group" aria-labelledby="exampleName" hidden>
+          <strong id="exampleName" class="sr"></strong>
+          <label><input type="checkbox" checked>HF−</label>
+          <label><input type="checkbox" checked>HF+</label>
+          <label><input type="checkbox" checked>ZDC ≥ 1 n</label>
+          <output id="exampleResult"></output>
+        </div>
+        <div class="lead-inputs" id="dumpInputs" hidden>
+          <label for="dumpReason" id="reasonLabel"></label>
+          <select id="dumpReason"><option value="end"></option><option value="protect"></option></select>
+          <output id="dumpResult" for="dumpReason"></output>
+        </div>
+        <div class="lead-controls">
+          <label id="adjust"><span></span><input type="range" min="0" max="100"><output></output></label>
+
+        </div>
+    </div>
+    <div class="bar-end">
+      <button id="info" aria-expanded="false" aria-controls="sources">i</button>
+      <button id="previousIon">←</button>
+      <label class="index-control">
+        <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <select id="jump" aria-label="단계"></select>
+      </label>
+      <button id="nextIon">→</button>
+    </div>
+  </section>
+  <aside id="sources" hidden>
+    <button id="closeInfo">×</button>
+    <strong id="metric"></strong><p id="meaning"></p>
+    <p id="summary"></p><p id="caption"></p><p id="result"></p><output id="pfResult" for="pfSpecies"></output>
+    <p id="legend"></p><p id="mapNote"></p><p class="visualization-note" hidden></p>
+    <a id="more" aria-controls="details"></a><a id="related" hidden></a>
+    <a id="citation"></a><span id="evidence" hidden></span>
+    <a href="references.html#lead" id="allRefs"></a>
+  </aside>
   <section id="fill" data-species="pbpb" hidden></section>
-
-  <section class="lead-read" aria-labelledby="headline">
-    <div>
-      <h2 id="headline" aria-live="polite"></h2>
-      <p id="summary"></p>
-      <a id="more" aria-controls="details"></a>
-    </div>
-    <div>
-      <strong id="metric"></strong>
-      <p id="meaning"></p>
-      <p id="caption"></p>
-    </div>
-    <div>
-      <p id="legend"></p>
-      <p id="mapNote"></p>
-    </div>
-  </section>
-
   <section id="details" hidden>
-    <h2 id="detailTitle"></h2>
-    <div id="notes"></div>
+    <h2 id="detailTitle"></h2><div id="notes"></div><a id="nextStage"></a>
   </section>
-  <footer class="footer">
-    <a id="related" hidden></a>
-    <a id="citation"></a>
-    <span id="evidence" hidden></span>
-    <a href="references.html#lead">References · PbPb ↗</a>
-    <a id="nextStage"></a>
-  </footer>
-</main></body></html>
+  <aside id="callout" role="status" hidden>
+    <header><strong></strong><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m14 3 7 7-3 1-3 4v5L4 9h5l4-3zM10 14l-7 7"/></svg><button>×</button></header>
+    <p></p><small></small>
+  </aside>
+</main>
+</body>
+</html>
