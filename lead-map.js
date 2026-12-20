@@ -106,16 +106,6 @@ const leadMap=(()=>{
     }
   }
 
-  // Draw captions after the leader. Its stroke must not run through type.
-  function backedLabel(c,name,x,y,options){
-    const {size,align}=options;
-    const width=Array.from(name).reduce((w,ch)=>w+(ch.charCodeAt(0)>255?1:.62)*size,0);
-    const offset=align==="center"?width/2:align==="right"?width:0;
-    c.fillStyle=ink.surface+"ed";
-    c.fillRect(x-offset-2,y-size*.62,width+4,size*1.24);
-    label(c,name,x,y,options);
-  }
-
   function destination(i,p=port,point=null){
     const s=journey[i];
     const title=point?.name||(i===8?ports[p][0]+" · IP"+ports[p][1]:s.name);
@@ -147,28 +137,6 @@ const leadMap=(()=>{
     if(stage===6)return [spsRoute.at(.37)];
     if(stage===7)return transferRoutes.map(r=>r.at(.52));
     return [project(lhcSites[ip-1].position)];
-  }
-
-  function connect(c,points,surface,progress){
-    const {visibleWidth:w,visibleHeight:h,cssScale}=surface;
-    const mobile=canvas.getBoundingClientRect().left<=byId("ionView").getBoundingClientRect().left;
-    const left=center[0]-w/2,top=center[1]-h/2;
-    const start=mobile?[center[0],top]:[left,center[1]];
-    const elbow=mobile?[start[0],top+h*.11]:[left+w*.12,start[1]];
-    const width=1/cssScale, radius=12*width;
-    c.save();
-    c.globalAlpha=progress;
-    traced(c,[start,elbow],ink.cyan,width);
-    for(const [x,y] of points){
-      const a=Math.atan2(y-elbow[1],x-elbow[0]);
-      const end=[x-radius*Math.cos(a),y-radius*Math.sin(a)];
-      traced(c,[elbow,end],ink.surface+"bb",3*width);
-      traced(c,[elbow,end],ink.cyan,width);
-      orbit(c,x,y,radius,radius,ink.surface,3*width);
-      orbit(c,x,y,radius,radius,ink.cyan,1.6*width);
-      disc(c,x,y,2.8*width,ink.cyan);
-    }
-    c.restore();
   }
 
   function draw(t,now){
@@ -251,7 +219,7 @@ const leadMap=(()=>{
       center[0]+(local?(x-sx)*k:(x-gx)*z),
       center[1]+(local?(y-sy)*k:(y-gy)*z)
     ]);
-    connect(c,locations,surface,progress);
+    connectMap(c,locations,surface,progress);
     if(blend<.5){
       layer(gx,gy,z,1-blend);
       // Register paths after applying exactly the same camera as the ink.

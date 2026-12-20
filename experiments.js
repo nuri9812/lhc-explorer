@@ -41,35 +41,87 @@ function textAt(ctx, value, x, y, size, color = ink.muted, align = "center") {
 
 const percent = value => `${value}%`;
 
+// Fade each packet into and out of the finite drawing window.
+function smoothStep(t) {
+  const u = clamp(t,0,1);
+  return u*u*(3-2*u);
+}
+function passage(ctx,u,x,y,color,r=1) {
+  ctx.save();
+  ctx.globalAlpha *= smoothStep(Math.min(u,1-u)*12);
+  packet(ctx,x,y,color,r);
+  ctx.restore();
+}
+
 function drawSource(ctx, { power }, phase, size) {
   const level = power / 100;
-  beamLine(ctx, [34, 129], [564, 129]);
-  box(ctx, 126, 51, 320, 145, level > 0);
-  traced(ctx, [[430, 60], [430, 117]], violet, 4);
-  traced(ctx, [[430, 141], [430, 187]], violet, 4);
-  curveLine(ctx, t => [151 + t * 250, 69 + 6 * level * Math.sin(t * tau * 6 - phase * tau * 3)], level > 0 ? violet : steel);
-  for (let index = 0; index < 26; index++) {
-    const x = 146 + (index * 67) % 258;
-    const y = 89 + (index * 29) % 88;
-    if (index < Math.round(level * 26)) {
-      const sway = Math.sin(phase * tau * 2 + index);
-      disc(ctx, x + sway * 10, y + sway * 4, 2.8, index % 2 ? violet : ink.amber);
+  // Gas inlet, RF windings, plasma volume and caesiated surface.
+  beamLine(ctx,[30,129],[127,129]);
+  beamLine(ctx,[430,129],[596,129]);
+  box(ctx,126,51,320,145);
+  ctx.fillStyle = ink.surface;
+  ctx.fillRect(133,58,305,131);
+  const glow = ctx.createRadialGradient(283,124,8,283,124,151);
+  glow.addColorStop(0,violet+"42");
+  glow.addColorStop(1,violet+"00");
+  ctx.save();
+  ctx.globalAlpha = level*(.85+.15*Math.sin(phase*tau*4));
+  ctx.fillStyle = glow;
+  ctx.fillRect(134,59,303,129);
+  ctx.restore();
+  for (let i=0;i<11;i++) {
+    const x=160+i*23;
+    for (const y of [50,187]) {
+      box(ctx,x,y,12,13);
+      ctx.fillStyle=ink.field;
+      ctx.globalAlpha=.26+level*(.38+.32*Math.cos(i*.9-phase*tau*3));
+      ctx.fillRect(x+1,y+1,10,11);
+      ctx.globalAlpha=1;
     }
   }
-  for (let i = 0; i < 3; i++) particle(ctx, 36 + 80 * wrap(phase * 2 - .33 * i), 129, 3, violet);
-  for (let i = 0; i < Math.round(level * 7); i++) {
-    const u = wrap(phase * 2 - .15 * i);
-    particle(ctx, mix(431, 589, u), 129, 3.8, ink.cyan);
+  for (const y of [72,140]) {
+    traced(ctx,[[416,y],[416,y+42]],violet,6);
+    traced(ctx,[[448,y],[448,y+42]],steel,4);
+  }
+  curveLine(ctx,t=>[151+t*249,78+6*level*Math.sin(t*tau*5-phase*tau*3)],level?violet:steel);
+  for(let i=0;i<18;i++){
+    const a=phase*tau*(1+i%2)+i*4.2;
+    const x=269+Math.cos(a)*(37+i*4.3), y=130+Math.sin(a+i*.35)*(19+i*1.16);
+    ctx.save();
+    ctx.globalAlpha=clamp(level*19-i,0,1);
+    particle(ctx,x,y,3,violet);
+    const angle=phase*tau*5+i*3;
+    disc(ctx,x+10*Math.cos(angle),y+6*Math.sin(angle),1.9,ink.amber);
+    ctx.restore();
+  }
+  for(let j=0;j<4;j++){
+    const u=wrap(phase*2-j/4);
+    passage(ctx,u,32+95*u,129,violet,.7);
+  }
+  for(let j=0;j<7;j++){
+    const u=wrap(phase*2-j/7);
+    ctx.save();
+    ctx.globalAlpha=clamp(level*8-j,0,1);
+    if(u<.32){
+      const v=u/.32;
+      particle(ctx,mix(337,414,v),129+(j%2?1:-1)*23*v,3,violet);
+    }else{
+      const v=(u-.32)/.68;
+      const y=129+(j%2?1:-1)*23*(1-smoothStep(v*5));
+      particle(ctx,414+177*v,y,3.7,ink.cyan);
+    }
+    ctx.restore();
   }
   arrow(ctx, 109, 129, 0, violet, 8);
   arrow(ctx, 590, 129, 0, ink.cyan, 8);
   textAt(ctx, "H₂", 59, 105, size, violet);
   textAt(ctx, tr("2 MHz RF 플라스마"), 277, 32, size, ink.white);
-  textAt(ctx, tr("전자 충돌로 H₂ 분해"), 259, 217, size - 1);
+  textAt(ctx, preferences.language === "en" ? "H₂ → H + H" : tr("전자 충돌로 H₂ 분해"), 242, 217, size - 1);
   textAt(ctx, tr("Cs 표면"), 432, 217, size, violet);
   textAt(ctx, "H⁻", 560, 105, size, ink.cyan);
 }
 
+const extractionClock = {turn:0};
 function drawExtraction(ctx, { voltage }, phase, size) {
   const axis = 94;
   const start = 128;
@@ -92,10 +144,20 @@ function drawExtraction(ctx, { voltage }, phase, size) {
   textAt(ctx, "LEBT", 464, 145, size);
   textAt(ctx, `H⁻ · ${voltage} keV`, 542, 61, size, ink.cyan);
   if (voltage === 0) return;
-  const speed = Math.sqrt(voltage / 45);
-  const u = wrap(phase * speed * 2);
-  particle(ctx, mix(start, 579, u), axis, 5, ink.cyan);
-  particle(ctx, ...electronPath(wrap(u * 1.4)), 3.7, ink.amber);
+  // Integrate the velocity instead of rescaling elapsed time on a voltage change.
+  const clock = extractionClock.turn;
+  for(let i=0;i<5;i++){
+    const u=wrap(clock-i/5);
+    const x=mix(start,579,u*(.55+.45*u));
+    passage(ctx,u,x,axis,ink.cyan,.85);
+    const v=wrap(clock*1.7-i/5);
+    const [ex,ey]=electronPath(v);
+    particle(ctx,ex,ey,2.9,ink.amber);
+    ctx.save();
+    ctx.globalAlpha = smoothStep((v-.8)*5);
+    oval(ctx,318,185,4+9*(1-v),4+9*(1-v),ink.amber);
+    ctx.restore();
+  }
 }
 
 function drawRfq(ctx, { chopper }, phase, size) {
@@ -103,8 +165,14 @@ function drawRfq(ctx, { chopper }, phase, size) {
   beamLine(ctx, [28, axis], [610, axis]);
   for (let x = 126; x <= 300; x += 24) {
     const gap = mix(27, 11, (x - 126) / 174);
-    box(ctx, x, axis - gap - 20, 18, 20, Math.sin(x + phase * tau * 5) > 0);
-    box(ctx, x, axis + gap, 18, 20, Math.sin(x + phase * tau * 5) > 0);
+    const field = .5+.5*Math.sin(x+phase*tau*5);
+    for(const y of [axis-gap-20,axis+gap]){
+      box(ctx,x,y,18,20);
+      ctx.save();
+      ctx.globalAlpha=field;
+      box(ctx,x,y,18,20,true);
+      ctx.restore();
+    }
   }
   box(ctx, 391, 72, 19, 20, chopper === 1);
   box(ctx, 391, 137, 19, 18, chopper === 1);
@@ -114,13 +182,13 @@ function drawRfq(ctx, { chopper }, phase, size) {
   textAt(ctx, "RFQ", 219, 46, size, ink.cyan);
   textAt(ctx, "3 MeV", 344, 157, size);
   textAt(ctx, tr("초퍼"), 399, 46, size, chopper ? ink.amber : ink.muted);
-  textAt(ctx, tr("후속 가속부"), 551, 157, size);
+  textAt(ctx, preferences.language === "en" ? "RF stages" : tr("후속 가속부"), 550, 157, size);
   for (let index = 0; index < 28; index++) {
     const group = Math.floor(index / 4);
     const spread = index % 4 - 1.5;
-    const u = wrap(phase * 2 - .143 * group);
+    const u = wrap(phase * 2 - group/7);
     const center = mix(27, 609, u);
-    const compression = clamp((center - 108) / 211, 0, 1);
+    const compression = smoothStep((center-108)/211);
     const x = center + spread * mix(18, 3, compression);
     const y = axis + Math.sin(index * 17) * mix(18, 4, compression);
     const chopped = chopper && (group === 2 || group === 3);
@@ -142,7 +210,7 @@ function drawBoosterLab(ctx, { rings }, phase, size) {
   box(ctx, 110, 106, 6, 32, phase < .28);
   textAt(ctx, "H⁻", 60, 100, size, violet);
   textAt(ctx, tr("분배 자석"), 113, 158, size);
-  textAt(ctx, tr("링별 박막"), 186, 225, size);
+  textAt(ctx, tr("링별 박막"), 198, 225, size);
   textAt(ctx, "PSB", 256, 21, size, ink.cyan);
   textAt(ctx, "PS", 544, 64, size, ink.white);
   textAt(ctx, "BT · BTP", 449, 151, size);
@@ -169,7 +237,7 @@ function drawBoosterLab(ctx, { rings }, phase, size) {
       : u < .55 ? orbitPoint(256, y, 60, 13, (u - inletDuration) / (.55 - inletDuration) * 1.5)
         : u < .79 ? exit((u - .55) / .24)
           : orbitPoint(544, 122, 53, 35, (u - .79) * 2);
-    particle(ctx, ...position, 4.1, timeSinceFoil < 0 ? violet : color);
+    packet(ctx, ...position, timeSinceFoil < 0 ? violet : color,.9);
     if (timeSinceFoil >= 0 && timeSinceFoil < .04) {
       const drift = timeSinceFoil * 200;
       disc(ctx, foilX - drift, foilY - 5 - drift, 2.5, ink.amber);
@@ -208,42 +276,22 @@ function drawPsLab(ctx, { split }, phase, size) {
   const previous = stages[Math.max(0, step - 1)];
   const before = splitSlots(previous);
   const after = splitSlots(count);
-  const shift = last === 0 ? 0 : clamp(sequence - step + 1, 0, 1);
+  const shift = last === 0 ? 0 : smoothStep(sequence-step+1);
   const positions = after.map((x, index) => mix(before[Math.floor(index * previous / count)], x, shift));
   traced(ctx, [[30, 175], [610, 175]], steel, 1);
-  curveLine(ctx, t => [30 + t * 580, 86 - 15 * Math.cos((t - .5) * tau * count)], violet);
+  ctx.save();
+  ctx.globalAlpha = smoothStep(phase/.085)*smoothStep((1-phase)/.10);
+  curveLine(ctx, t => {
+    const a=(t-.5)*tau;
+    return [30+t*580,86-15*mix(Math.cos(a*previous),Math.cos(a*count),shift)];
+  },violet);
   density(ctx, positions, mix(Math.min(49, 65 / previous), Math.min(49, 65 / count), shift), 175, ink.cyan);
-  textAt(ctx, tr("RF 포획 구간"), 320, 32, size, violet);
-  textAt(ctx, last === 0 ? tr("분할 전 번치") : tr`${previous} → ${count}개 번치`, 320, 207, size, ink.white);
-  if (count === 12 && shift > .9) textAt(ctx, tr("중심 간격 25 ns"), 320, 230, size - 1);
-}
-
-function drawSpsLab(ctx, { batches }, phase, size) {
-  const center = [334, 124];
-  const entry = t => [mix(30, 175, t), mix(177, 124, t)];
-  const exit = t => [mix(493, 612, t), mix(124, 68, t)];
-  curveLine(ctx, entry, steel, 3);
-  curveLine(ctx, exit, ink.cyan, 2);
-  oval(ctx, ...center, 159, 73, violet);
-  const rfActive = phase >= .39 && phase < .70;
-  box(ctx, 379, 49, 32, 13, rfActive);
-  textAt(ctx, "PS", 44, 199, size);
-  textAt(ctx, "SPS RF · 200 MHz", 319, 28, size, violet);
-  textAt(ctx, tr("LHC 전송선"), 536, 48, size, ink.cyan);
-  for (let index = 0; index < batches; index++) {
-    for (let bunch = 0; bunch < 4; bunch++) {
-      const start = index * .062 + bunch * .012;
-      const admitted = start + .16;
-      const extracted = .70 + start * .68;
-      const exitTime = .11;
-      if (phase < start || phase > extracted + exitTime) continue;
-      const position = phase < admitted ? entry((phase - start) / .16)
-        : phase < extracted ? orbitPoint(...center, 159, 73, (phase - admitted) / (extracted - admitted) * 1.5)
-          : exit((phase - extracted) / exitTime);
-      particle(ctx, ...position, 3.1, index % 2 ? violet : ink.cyan);
-    }
-  }
-  textAt(ctx, tr`${batches}개 묶음`, center[0], 124, size + 3, ink.white);
+  ctx.restore();
+  textAt(ctx, tr("RF 포획 구간"), 320, 32, Math.min(size,17), violet);
+  psTimeTicks(ctx,85,555,175,size);
+  textAt(ctx,lang("도착 시간 (ns)","Arrival time (ns)"),320,226,size);
+  textAt(ctx, last === 0 ? tr("분할 전 번치") : tr`${previous} → ${count}개 번치`, 96, 32, Math.min(size,18), ink.white);
+  if (count === 12 && shift > .9) textAt(ctx, "25 ns", 540, 32, size, ink.amber);
 }
 
 const injectionPulseHalfWidth = .35;
@@ -261,7 +309,7 @@ function drawInjectionLab(ctx, { timing }, phase, size) {
   const pulseOn = Math.abs(phase - kickerAt) <= injectionPulseHalfWidth * timeScale;
   const inletY = 79;
   const orbitY = 121;
-  const beamPath = (x, aligned) => [x, mix(inletY, aligned ? orbitY : 150, clamp((x - 278) / 200, 0, 1))];
+  const beamPath = (x, aligned) => [x, mix(inletY, aligned ? orbitY : 150, smoothStep((x - 278) / 200))];
   const arrivals = injectionBunchArrivals(timing);
   beamLine(ctx, [32, orbitY], [608, orbitY]);
   traced(ctx, [[40, inletY], [278, inletY]], steel, 1.4);
@@ -273,7 +321,7 @@ function drawInjectionLab(ctx, { timing }, phase, size) {
   textAt(ctx, tr("세프텀"), 193, 37, size);
   textAt(ctx, tr("키커"), 280, 37, size);
   textAt(ctx, tr("LHC 궤도"), 557, 101, size);
-  textAt(ctx, tr("보호 흡수기"), 559, 177, size);
+  textAt(ctx, preferences.language === "en" ? "Absorber" : tr("보호 흡수기"), 549, 177, size);
   for (const { arrival, aligned } of arrivals) {
     const at = mix(40, 600, phase - arrival * timeScale);
     if (at >= 40 && at <= (aligned ? 600 : 546)) {
@@ -305,11 +353,11 @@ function drawRampLab(ctx, { energy, jaw }, phase, size) {
     box(ctx, x - 6, y - 5, 12, 10, field > .35);
   }
   for (let index = 0; index < 4; index++) {
-    particle(ctx, ...orbitPoint(184, 123, 132, 69, phase - .04 * index), 4, ink.cyan);
+    packet(ctx, ...orbitPoint(184, 123, 132, 69, phase - .04 * index),ink.cyan,.82);
   }
-  textAt(ctx, tr("RF 공동 · 400 MHz"), 175, 25, size, violet);
+  textAt(ctx, "RF · 400 MHz", 178, 25, size, violet);
   textAt(ctx, `${energy.toFixed(2)} TeV`, 180, 116, size + 5, ink.white);
-  textAt(ctx, tr`상대 쌍극 자기장 ${Math.round(field * 100)}%`, 180, 150, size);
+  textAt(ctx, preferences.language === "en" ? `B / Bₘₐₓ · ${Math.round(field * 100)}%` : tr`상대 쌍극 자기장 ${Math.round(field * 100)}%`, 180, 150, size);
   textAt(ctx, tr("콜리메이터"), 485, 35, size, ink.white);
   const half = jaw * 10;
   const axis = 119;
@@ -340,14 +388,17 @@ function drawDetectorRuler(ctx, origin, y, unitsPerMeter, marks, size) {
 function drawTransverseLab(ctx, phase, size, experiment, activeLayer, event) {
   const { center, scale, reach, forwardInset } = experiment.crossSection;
   drawTransverseLayers(ctx, experiment, activeLayer);
-  const sweep = clamp((phase - .12) / .55, 0, 1);
+  const sweep = smoothStep((phase-.12)/.55);
   const [x, y] = center;
-  const tracks = forwardInset ? 30 : 10;
+  const tracks = 10;
   if (event) {
+    ctx.save();
+    ctx.globalAlpha = smoothStep((1-phase)/.13);
     drawStandardCollisionObjects(ctx, experiment, event, center, sweep);
     if (experiment.ip === 5) {
       drawStandardCollisionObjects(ctx, experiment, event, cmsTrackerZoomCenter, sweep, { trackerZoom: true });
     }
+    ctx.restore();
   } else if (sweep > 0) {
     for (let index = 0; index < tracks; index++) {
       const angle = index * tau / tracks + .06 * (index % 5);
@@ -364,8 +415,8 @@ function drawTransverseLab(ctx, phase, size, experiment, activeLayer, event) {
     }
   }
   disc(ctx, x, y, 2.7, ink.white);
-  textAt(ctx, forwardInset ? tr("중앙 배럴 · Pb–Pb 충돌 예시") : tr`IP${experiment.ip} · ${experiment.name} 횡단면`, x, 234, size, ink.white);
-  textAt(ctx, tr("빔 축은 화면에 수직"), x, 14, size, ink.muted);
+  textAt(ctx, forwardInset ? "IP2 · ALICE" : tr`IP${experiment.ip} · ${experiment.name} 횡단면`, x, 234, size, ink.white);
+  textAt(ctx, preferences.language === "en" ? "Beam axis ⊥ screen" : tr("빔 축은 화면에 수직"), x, 14, size, ink.muted);
   if (experiment.ip === 5) {
     disc(ctx, ...cmsTrackerZoomCenter, 2.7, ink.white);
     drawDetectorRuler(ctx, 326, 215, scale, [0, 2], size - 1);
@@ -373,7 +424,7 @@ function drawTransverseLab(ctx, phase, size, experiment, activeLayer, event) {
     textAt(ctx, tr("트래커 확대"), 476, 236, size, ink.white);
   } else if (forwardInset) {
     drawDetectorRuler(ctx, 301, 215, scale, [0, 2], size - 1);
-    textAt(ctx, tr("전방 뮤온 팔 · IP에서의 거리 |z|"), 499, 59, size - 1, ink.white);
+    textAt(ctx, preferences.language === "en" ? "Muon arm · |z|" : tr("전방 뮤온 팔 · IP에서의 거리 |z|"), 499, 59, size - 1, ink.white);
     textAt(ctx, tr("흡수체"), aliceForwardZ(3), 151, size - 1);
     textAt(ctx, tr("쌍극 자석"), aliceForwardZ(9.87), 158, size - 1);
     drawDetectorRuler(ctx, aliceForwardOrigin, 178, aliceForwardUnitsPerMeter, [0, 5, 10, 15], size - 2);
@@ -431,9 +482,9 @@ function drawDetectorLab(ctx, { width }, phase, size, experiment, activeLayer, e
     if (sweep < .2) particle(ctx, center, axis, 6, ink.amber);
   }
   textAt(ctx, `IP${experiment.ip} · ${experiment.name}`, center, 24, size, ink.white);
-  textAt(ctx, tr("빔 1 →"), 40, 158, size - 1, ink.cyan);
-  textAt(ctx, tr("← 빔 2"), 603, 158, size - 1, ink.amber);
-  textAt(ctx, tr("빔 축 z"), 45, 223, size - 1);
+  textAt(ctx, tr("빔 1 →"), 56, 158, size - 1, ink.cyan);
+  textAt(ctx, tr("← 빔 2"), 580, 158, size - 1, ink.amber);
+  textAt(ctx, tr("빔 축 z"), 73, 223, size - 1);
   drawDetectorRuler(ctx, center, 223, lhcbUnitsPerMeter, [0, 5, 10, 15, 20], size - 1);
 }
 
@@ -474,15 +525,16 @@ const stageExperiments = {
     status: ({ split }) => split === 12 ? tr("표준 분할 예에서는 이웃 번치의 중심 간격이 25 ns가 됩니다.") : tr`부모 번치 하나를 기준으로 ${split}개까지 표시합니다.`,
   },
   sps: {
-    title: tr("개념 애니메이션 · SPS에서 번치 묶음 모아 가속하기"),
-    hint: tr("PS에서 받을 묶음 수를 바꾸세요. 각 묶음은 SPS 입구를 순서대로 통과한 뒤 같은 링을 돌고, 가속을 마치면 전송선으로 나갑니다."),
-    duration: 6.5, draw: drawSpsLab,
-    controls: [{ key: "batches", name: tr("PS에서 받는 묶음"), min: 1, max: 4, step: 1, initial: 3, format: value => tr`${value}개` }],
-    status: ({ batches }, phase) => {
-      if (phase < .39) return tr`${batches}개 묶음 · PS에서 주입 및 포획`;
-      if (phase < .70) return tr`${batches}개 묶음 · 200 MHz RF로 가속`;
-      return tr`${batches}개 묶음 · 450 GeV에서 추출`;
-    },
+    title: tr("PS에서 LHC까지 번치의 위상 정렬"),
+    hint: lang("원은 RF 버킷, 점은 번치의 예상 도착 시각입니다. 가로로 움직이는 두 점이 목표 원의 중심에 함께 맞춰집니다.",
+      "Circles mark RF buckets. The dots show predicted arrival times. Watch both dots line up with their target centres."),
+    duration: 16,
+    controls: [{key:"snapshot",name:lang("위상 정렬","Timing"),initial:0,choices:[
+      [0,lang("자동 재생","Automatic")],[1,lang("PS → SPS · 보정 전","PS → SPS · before")],
+      [2,lang("SPS · 포획","SPS · captured")],[3,lang("SPS → LHC · 보정 전","SPS → LHC · before")],
+      [4,lang("LHC · 위상 고정","LHC · locked")],
+      [5,lang("TI2 / TI8 · 추출 비교","TI2 / TI8 · compare transfers")]
+    ]}]
   },
   injection: {
     title: tr("개념 애니메이션 · 번치 도착을 주입 키커에 맞추기"),
@@ -500,7 +552,7 @@ const stageExperiments = {
     hint: tr("에너지를 높일수록 같은 궤도에 필요한 쌍극 자기장이 커집니다. 옆 도식의 콜리메이터 조를 좁혀 어떤 헤일로 입자가 가로막히는지도 확인하세요."),
     duration: 4, draw: drawRampLab,
     controls: [
-      { key: "energy", name: tr("빔당 에너지"), min: .45, max: 6.8, step: .05, initial: 3.5, format: value => `${value.toFixed(2)} TeV` },
+      { key: "energy", name: tr("빔당 에너지"), min: .45, max: 6.8, step: .05, initial: 6.8, format: value => `${value.toFixed(2)} TeV` },
       { key: "jaw", name: tr("조 사이의 반간격"), min: 2, max: 6, step: .5, initial: 4.5, format: value => `${value.toFixed(1)} σ` },
     ],
     status: ({ energy, jaw }) => tr`모형 자기장 ≈ ${Math.round(energy / 6.8 * 100)}% (6.8 TeV 기준) · 조 반간격 ${jaw.toFixed(1)} σ`,

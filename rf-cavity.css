@@ -1,0 +1,43 @@
+#rf-cavity { grid-column: 1/-1; }
+#rf-cavity .lesson-heading { border: 0; padding-bottom: 8px; }
+.rf-intro, .rf-model p, .rf-scenes figcaption {
+  margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; word-break: keep-all;
+}
+.rf-intro { padding: 0 18px 16px; }
+.rf-controls, .rf-readout {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 12px 18px; background: var(--raised-surface); font-size: 14px;
+}
+.rf-controls button {
+  padding: 8px 12px; border: 1px solid var(--control-edge); background: var(--panel); border-radius: 4px;
+}
+.rf-controls button:hover { border-color: var(--beam-one); }
+#rf-play { min-width: 84px; color: var(--beam-one); border-color: currentColor; }
+.rf-controls label { margin-left: 12px; }
+#rf-turn { flex: 1; min-width: 90px; margin: 0; height: 32px; accent-color: var(--beam-one); }
+#rf-count, #rf-dt, #rf-de { font: 14px var(--mono); white-space: nowrap; }
+.rf-scenes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; background: var(--edge); }
+.rf-scenes figure {
+  margin: 0; background: var(--diagram-bg);
+  background-image: linear-gradient(var(--diagram-grid) 1px,transparent 1px),linear-gradient(90deg,var(--diagram-grid) 1px,transparent 1px);
+  background-size: 25px 25px;
+}
+.rf-scenes canvas { height: auto; }
+.rf-scenes figcaption { padding: 6px 18px 14px; font-size: 13px; }
+.rf-readout { gap: 8px 22px; font-variant-numeric: tabular-nums; }
+.rf-readout strong { color: var(--amber); }
+#rf-action { color: var(--muted); }
+.rf-model { padding: 14px 18px; border-bottom: 1px solid var(--edge); }
+.rf-model summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+.rf-model p { max-width: 96ch; margin-top: 10px; }
+.rf-model .rf-equations { font-family: var(--mono); color: var(--text); }
+@media (max-width: 800px) {
+  .rf-scenes { grid-template-columns: minmax(0,1fr); }
+  .rf-controls { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; padding: 10px; font-size: 13px; }
+  .rf-controls button { padding-inline: 6px; }
+  .rf-controls label { margin: 0; }
+  #rf-turn { width: 100%; min-width: 0; }
+  .rf-readout { font-size:13px; gap: 6px 14px; padding: 12px; }
+  .rf-readout strong, #rf-action { width: 100%; }
+  .rf-intro, .rf-scenes figcaption { padding-inline:12px; }
+}

@@ -1,0 +1,54 @@
+.drawing .canvas-box { container-type:size; }
+#labDrawing {
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(100%,256cqh); aspect-ratio:64/25;
+}
+#settings { display:flex; gap:14px; flex-wrap:wrap; }
+#settings:empty { min-height:46px; }
+.experiment-setting {
+  display:flex; align-items:center; gap:12px; flex:1 1 260px;
+  min-height:46px; border-top:1px solid var(--edge);
+}
+.experiment-setting label { display:contents; }
+.experiment-setting output { order:2; }
+.experiment-setting :is(input,select) { flex:1; min-width:60px; width:0; accent-color:var(--accent); }
+#sources { top:50%; left:50%; transform:translate(-50%,-50%); }
+#distribution {
+  display:grid; grid-template-columns:1fr 1fr; align-items:center;
+  gap:6px 24px; padding:14px 0; border-top:1px solid var(--edge);
+}
+#distribution h2, #distribution p { margin:0; }
+#distribution p { font-size:14px; line-height:1.6; color:var(--muted); }
+#bunch-diagram { grid-column:1; grid-row:1/6; width:100%; height:170px; }
+.counts { display:flex; flex-wrap:wrap; gap:8px 16px; color:var(--accent); }
+#study .standard-object-guide { padding:14px; }
+@media(max-width:760px) {
+  #distribution { grid-template-columns:1fr; }
+  #bunch-diagram { grid-row:2; }
+  #settings { gap:0; }
+  .lower { flex-wrap:wrap; }
+}
+#restart { font:18px var(--mono); padding:0 7px; }
+@media(max-width:440px) {
+  .lower { gap:4px; }
+  .lower button { font-size:12px; padding-inline:4px; }
+  #liveValue { margin-left:auto; }
+}
+
+#labDrawing.cycle { width:min(100%,152.778cqh); aspect-ratio:440/288; }
+#callout img { object-fit:cover; aspect-ratio:3/2; }
+#callout[data-pin] { z-index:15; }
+#callout[data-pin] img { width:100%; }
+@media(max-width:370px) {
+  #ionSteps button { flex-direction:column; gap:2px; min-height:42px; }
+  #liveValue { font-size:10px; }
+}
+#mapView:has(#meyrinKey:not([hidden])) { grid-template-rows:auto minmax(0,1fr) auto; }
+#meyrinKey { display:flex; align-items:center; gap:14px; padding:6px 12px; font:13px var(--mono); color:var(--muted); }
+#meyrinKey span:first-child { color:var(--beam-one); }
+#meyrinKey span::before { content:""; display:inline-block; width:21px; border-top:2px solid; margin-right:6px; vertical-align:middle; }
+#meyrinKey small { margin-left:auto; font:12px system-ui,sans-serif; }
+
+@media(max-width:760px) {
+  #mapView:has(#meyrinKey:not([hidden])) { height:clamp(304px,93vw,430px); }
+}

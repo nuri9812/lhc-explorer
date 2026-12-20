@@ -30,19 +30,21 @@ const phases = [
   },
   {
     id: "ps", time: 16, code: "PS", title: "Proton Synchrotron",
-    description: tr("PS는 PSB에서 받은 번치를 가속하고 분할합니다. 이 모형에서는 네 링에서 온 대표 번치 R3·R4·R2·R1과 각 대표 번치에서 나뉜 후속 번치 하나씩을 따라갑니다. 실제 주입 번치 수는 운전 방식에 따라 달라집니다."),
+    description: lang("PS에서 양성자 번치를 RF로 나눕니다. 표준 25 ns 방식에서는 한 번치를 세 개로 나누고 두 차례 더 반씩 나눠 12개를 만듭니다.",
+      "In the standard 25 ns scheme the PS splits one proton bunch into three and then halves each bunch twice to produce twelve."),
     energy: "≈25 GeV", label: tr("링 둘레"), detail: "628 m",
     view: tr("PS 확대"), caption: tr("R1–R4는 출발한 PSB 링을 가리킵니다. 점 하나는 대표 번치 한 개입니다."),
   },
   {
     id: "sps", time: 18, code: "SPS", title: "Super Proton Synchrotron",
-    description: tr("SPS는 PS에서 여러 차례 받은 번치 묶음을 모아 450 GeV까지 가속한 뒤 TI2 또는 TI8로 보냅니다. 화면에서는 대표 번치 네 개씩 두 전송선에 번갈아 보냅니다. 실제 번치 수와 추출 순서는 필의 주입 계획에 따릅니다."),
+    description: lang("25 ns 간격의 번치가 SPS와 LHC의 RF 버킷에 맞춰지는 과정입니다. 서로 다른 두 번의 추출을 겹쳐 표시합니다. 청록색은 TI2를 지나는 빔 1, 주황색은 TI8을 지나는 빔 2입니다.",
+      "Bunches spaced 25 ns apart line up with SPS and LHC RF buckets. Two separate extractions are overlaid for comparison. Beam 1 takes TI2 (cyan) and beam 2 takes TI8 (orange)."),
     energy: "450 GeV", label: tr("링 둘레"), detail: "6.9 km",
     view: tr("SPS 확대"), caption: tr("PS에서 온 번치 4개가 주입선으로 들어와 SPS를 순환한 뒤 TI2 또는 TI8로 나갑니다."),
   },
   {
     id: "injection", time: 25, code: "INJECTION", title: tr("LHC 주입"),
-    description: tr("SPS가 TI2를 통해 ALICE 근처로 빔 1을, TI8을 통해 LHCb 근처로 빔 2를 보냅니다. 두 빔은 별도의 빔 파이프에서 반대 방향으로 돕니다."),
+    description: tr("SPS가 TI2를 통해 P2로 빔 1을, TI8을 통해 P8로 빔 2를 보냅니다. 두 빔은 별도의 빔 파이프에서 반대 방향으로 돕니다."),
     energy: "450 GeV", label: tr("전송선"), detail: "TI2 / TI8",
     view: "SPS → LHC", caption: tr("전송선마다 대표 번치 4개 · TI2는 P2, TI8은 P8로 주입"),
   },
@@ -53,7 +55,7 @@ const phases = [
     view: tr("LHC RF 구간 · P4"), caption: tr("램프 중에는 가속과 번치 포획 · 목표 에너지에 도달한 뒤에는 번치 포획 유지"),
   },
   {
-    id: "collision", time: 41, code: "SQUEEZE & COLLIDE", title: tr("IP 충돌"),
+    id: "collision", time: 41, code: "SQUEEZE & COLLIDE", title: "IP5 · CMS",
     energy: "6.80 TeV", label: tr("질량중심 에너지 √s"), detail: "13.6 TeV",
     caption: tr("대표 번치 네 쌍이 차례로 교차 · 섬광 하나는 번치 교차 한 번을 표시"),
   },
@@ -61,24 +63,14 @@ const phases = [
 if (filling) {
   const {say}=filling;
   const batch=say("SPS 추출 예 · 48번치 × 5열, 열 사이 빈 슬롯 7개","Example extraction · 5 trains of 48 with seven vacant slots between trains");
-  phases[5].description=say("SPS가 PS에서 받은 48번치 열을 모읍니다. 이 후보에서는 빔당 총 13회 주입합니다. 첫 주입은 12개, 다음은 96개, 나머지는 각각 240개입니다.","The SPS collects 48-bunch trains from the PS. Each beam receives 13 injections, first 12, then 96, then 240 bunches each.");
   phases[5].caption=phases[6].caption=batch;
   bunchDescriptions.sps=bunchDescriptions.injection=say("아래 분포는 저장된 빔의 IP5 통과 예입니다. 위는 별도의 SPS 추출 과정입니다.","The distribution shows stored beams passing IP5. The upper view illustrates a separate SPS extraction.");
   phases[8].caption=say("두 빔에 번치가 있는 슬롯에서만 교차합니다. 입자 궤적은 사건 예시입니다.","Only paired slots cross. Particle tracks are illustrative events.");
-  document.querySelector(".model-note").textContent=say("지도는 충전 완료 후의 두 빔입니다. 주입기와 이송선 확대는 별도의 운전 예시입니다. 고속에서는 여러 교차가 한 프레임에 들어갑니다.","The map shows stored beams. Injector and transfer close-ups illustrate a separate part of the cycle. Fast playback can span several crossings per frame.");
-  document.querySelector(".visual-footer span:nth-child(3)").textContent=say("색 띠는 조밀한 번치 열","Bands represent dense trains");
-  document.querySelector(".transfer-status span").textContent=say("한 바퀴","Per turn");
-  document.querySelector(".playback label").textContent=say("충전 완료","Filled");
 }
-const mapCanvas = byId("ring");
+
+const mapCanvas = byId("ionMap");
 const machineCanvas = byId("machine-diagram");
 const bunchCanvas = byId("bunch-diagram");
-const progressBar = byId("progress");
-const mapOverviewButton = byId("map-overview");
-const mapZoomOutButton = byId("map-zoom-out");
-const phaseButtons = [...document.querySelectorAll(".steps button")];
-const collisionButtons = [...document.querySelectorAll("[data-collision-experiment]")];
-const collisionOptions = byId("collision-options");
 const phaseById = Object.fromEntries(phases.map(phase => [phase.id, phase]));
 const injectionTime = phaseById.injection.time;
 const rampTime = phaseById.ramp.time;
@@ -120,45 +112,10 @@ const firstTransferLaunches = injectionSites.map((beam, index) => {
   return entryEpoch + turns * collisionPeriod - transferDuration;
 });
 const transferCounters = [byId("ti2-count"), byId("ti8-count")];
-const crossingCounter = byId("ip-count");
-progressBar.max = firstCollisionTime;
 
-let startedAt;
-let camera = overviewCamera;
-let displayedCamera = camera;
-let cameraMove;
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-function moveCamera(target) {
-  camera = target;
-  cameraMove = reducedMotion.matches ? null : { from: displayedCamera };
-  if (!cameraMove) displayedCamera = target;
-}
 
-function advanceCamera(now) {
-  if (!cameraMove) return;
-  cameraMove.start ??= now;
-  const t = (now - cameraMove.start) / 300;
-  if (t >= 1 || reducedMotion.matches) {
-    displayedCamera = camera;
-    cameraMove = null;
-    return;
-  }
-  const { from } = cameraMove;
-  const weight = 1 - (1 - t) ** 3;
-  displayedCamera = {
-    center: from.center.map((value, axis) => mix(value, camera.center[axis], weight)),
-    zoom: mix(from.zoom, camera.zoom, weight),
-  };
-}
-let mapSelection = -1;
-let selectedExperiment = "cms";
-let renderedPhase = -1;
-let renderedExperiment;
-let renderedLivePhase = -1;
-let renderedEnergy = "";
-let renderedCrossingLabel;
-const displayedTransferCounts = [0, 0];
+const displayedTransferCounts = [-1, -1];
 
 const spsInsetTransferEnd = .25;
 const p4Progress = siteProgress(4);
@@ -237,12 +194,9 @@ function frameAt(elapsed) {
     progress: Math.max(0, elapsed - start) / (id === "psb" ? boosterDemoPeriod : trainCadence) % 1,
   }));
   if (filling) {
-    const collisions = Object.fromEntries(Object.entries(collisionExperiments).map(([id,experiment])=>{
-      const state=filling.crossing(experiment.ip);
-      state.event=experiment.standardObjects && state.sinceCrossing !== Infinity ? standardCollisionEvent(state.count-1) : null;
-      return [id,state];
-    }));
-    return {elapsed,stages,collisions,psBunches:psBunchesAt(elapsed),rfBunches:filling.nearby(filling.stations[3])};
+    const crossing = filling.crossing(collisionExperiments.cms.ip);
+    crossing.event = crossing.sinceCrossing !== Infinity ? standardCollisionEvent(crossing.count-1) : null;
+    return {elapsed,stages,crossing,psBunches:psBunchesAt(elapsed),rfBunches:filling.nearby(filling.stations[3])};
   }
   const lines = injectionSites.map((beam, index) => {
     const firstLaunch = firstTransferLaunches[index];
@@ -288,24 +242,20 @@ function frameAt(elapsed) {
       }
     }
     if (elapsed < collisionStart) continue;
-    for (const [id, experiment] of Object.entries(collisionExperiments)) {
-      const progress = siteProgress(experiment.ip);
-      for (let i = 0; i < trainBunchCount; i++) {
-        // Injection follows the CMS train slots and substitutes their markers at the merge.
-        if (id === "cms" && handoffRings.has(boosterOrder[i])) continue;
-        const bunchTurn = turn - experiment.phase - i * crossingBunchGap;
-        const pipeOffset = Math.min(3, Math.abs(Math.sin(bunchTurn * Math.PI)) * 21) * beam.direction;
-        orbitBunches.push({
-          turn: progress + bunchTurn * beam.direction, pipeOffset, experiment: id,
-          opacity: .9, radius: representativeRadius, ring: boosterOrder[i], beam,
-        });
-      }
+    for (let i = 0; i < trainBunchCount; i++) {
+      // Replace the CMS train markers with incoming bunches during injection.
+      if (handoffRings.has(boosterOrder[i])) continue;
+      const bunchTurn = turn - i * crossingBunchGap;
+      const pipeOffset = Math.min(3, Math.abs(bunchTurn - Math.round(bunchTurn)) * 66) * beam.direction;
+      orbitBunches.push({
+        turn: cmsProgress + bunchTurn * beam.direction, pipeOffset,
+        opacity: .9, radius: representativeRadius, ring: boosterOrder[i], beam,
+      });
     }
   }
-  const collisions = Object.fromEntries(Object.entries(collisionExperiments)
-    .map(([id, experiment]) => [id, collisionState(experiment, elapsed, orbitBunches)]));
   return {
-    elapsed, stages, lines, orbitBunches, collisions,
+    elapsed, stages, lines, orbitBunches,
+    crossing: collisionState(collisionExperiments.cms, elapsed, orbitBunches),
     rfBunches: nearbyBunches(orbitBunches, p4Progress, .055),
     psBunches: psBunchesAt(elapsed),
   };
@@ -315,28 +265,9 @@ let frame = frameAt(initialElapsed);
 
 function drawBunchRecord(context, record, color, position) {
   context.save();
-  context.globalAlpha = record.opacity;
+  context.globalAlpha *= record.opacity;
   particle(context, ...position, record.radius, color);
   context.restore();
-}
-
-function drawMap(index) {
-  const surface = drawing(mapCanvas, mapWidth, mapHeight);
-  if (!surface) return;
-  const { context, cssScale, visibleWidth, visibleHeight } = surface;
-  const size = clamp(11 / cssScale, 11, 17);
-  const phase = phases[index];
-  const spsReady = frame.elapsed >= phaseById.sps.time;
-  const transfersReady = frame.elapsed >= injectionTime;
-  const { center, zoom } = displayedCamera;
-  context.save();
-  context.translate(mapWidth / 2, mapHeight / 2);
-  context.scale(zoom, zoom);
-  context.translate(-center[0], -center[1]);
-  drawMapBase(context, phase.id, spsReady, transfersReady, size / zoom, zoom, collisionExperiments[selectedExperiment].ip);
-  drawMapBeams(context);
-  context.restore();
-  drawMapKey(context, size, visibleWidth, visibleHeight, zoom);
 }
 
 function drawMapBeams(context) {
@@ -358,9 +289,8 @@ function drawMapBeams(context) {
   for (const bunch of frame.orbitBunches) {
     drawBunchRecord(context, bunch, bunch.beam.color, atLoop(lhcRoute, bunch.turn, bunch.pipeOffset));
   }
-  for (const { flash, progress } of Object.values(frame.collisions)) {
-    if (flash > 0) particle(context, ...atLoop(lhcRoute, progress), 8 * flash, ink.amber);
-  }
+  const {flash, progress} = frame.crossing;
+  if (flash > 0) particle(context, ...atLoop(lhcRoute, progress), 8 * flash, ink.amber);
 }
 
 function rail(context, points, color) {
@@ -456,7 +386,7 @@ function drawRfPassage(context, size) {
   label(context, rfMode, 168, 165, { size, align: "center", color: ink.muted });
 }
 
-function oval(context, x, y, rx, ry, color, width = 1.6) {
+function machineOval(context, x, y, rx, ry, color, width = 1.6) {
   context.beginPath();
   context.ellipse(x, y, rx, ry, 0, 0, tau);
   context.strokeStyle = color;
@@ -510,8 +440,8 @@ function drawBooster(context, progress, size) {
     const timeSinceFoil = injected - boosterInletTime * boosterFoilProgress;
     moduleBlock(context, foil[0] - 2, foil[1] - 6, 4, 12, timeSinceFoil >= 0 && timeSinceFoil < .03);
     drawRoute(context, toJoin, extracted >= 0 && extracted < boosterTransferTime ? ink.cyan : ink.line, 1.5);
-    oval(context, boosterRingX, y, boosterRingRadius, 10, ink.rail, 5);
-    oval(context, boosterRingX, y, boosterRingRadius, 10, ink.cyan, 1.25);
+    machineOval(context, boosterRingX, y, boosterRingRadius, 10, ink.rail, 5);
+    machineOval(context, boosterRingX, y, boosterRingRadius, 10, ink.cyan, 1.25);
     label(context, `R${number}`, boosterRingX, y, { size: size - 1, color: ink.muted, align: "center" });
 
     if (injected >= 0 && injected < boosterInletTime) {
@@ -538,8 +468,8 @@ function drawBooster(context, progress, size) {
 
   rail(context, boosterLine.points, progress >= boosterFirstExtraction ? ink.cyan : ink.line);
   arrow(context, ...boosterLine.at(.75), 0, ink.cyan, 7);
-  oval(context, boosterPs.x, boosterPs.y, boosterPs.rx, boosterPs.ry, ink.rail, 6);
-  oval(context, boosterPs.x, boosterPs.y, boosterPs.rx, boosterPs.ry, ink.white, 1.35);
+  machineOval(context, boosterPs.x, boosterPs.y, boosterPs.rx, boosterPs.ry, ink.rail, 6);
+  machineOval(context, boosterPs.x, boosterPs.y, boosterPs.rx, boosterPs.ry, ink.white, 1.35);
   for (const position of particles) particle(context, ...position, representativeRadius, ink.cyan);
 
   if (progress < .14) {
@@ -660,10 +590,10 @@ function drawInjection(context, size) {
 }
 
 function drawIP(context, size) {
-  const experiment = collisionExperiments[selectedExperiment];
+  const experiment = collisionExperiments.cms;
   const centerX = experiment.forward ? 80 : 168;
   const axis = 100;
-  const { ready, squeezing, squeeze, nearby, flash, pair, count, event, sinceCrossing } = frame.collisions[selectedExperiment];
+  const { ready, squeezing, squeeze, nearby, flash, pair, count, event, sinceCrossing } = frame.crossing;
   label(context, `IP${experiment.ip}  /  ${experiment.name}`, 168, 23, { size: size + 2, color: ink.white, align: "center", bold: true });
   label(context, filling ? "" : `#${count.toLocaleString(appLocale)}`, 312, 23, { size, color: ink.muted, align: "right" });
   context.save();
@@ -771,7 +701,7 @@ function drawMachine(index) {
 
 function drawBunchView(index) {
   const { id } = phases[index];
-  drawBunchStructure(bunchCanvas, id, frame.stages[index], frame, selectedExperiment);
+  drawBunchStructure(bunchCanvas, id, frame.stages[index], frame);
 }
 
 function updateTransferCounters() {
@@ -787,123 +717,3 @@ function updateTransferCounters() {
     }
   }
 }
-
-function update() {
-  const { elapsed } = frame;
-  const livePhase = phases.findLastIndex(item => elapsed >= item.time);
-  const phase = mapSelection < 0 ? livePhase : mapSelection;
-  const current = phases[phase];
-  const isCollision = current.id === "collision";
-  const experiment = collisionExperiments[selectedExperiment];
-  const crossing = frame.collisions[selectedExperiment];
-  if(filling) filling.display(experiment.ip);
-  if (renderedLivePhase !== livePhase) {
-    renderedLivePhase = livePhase;
-    phaseButtons.forEach((button, index) => {
-      if (index === livePhase) button.setAttribute("aria-current", "step");
-      else button.removeAttribute("aria-current");
-    });
-  }
-  if (renderedPhase !== phase || (isCollision && renderedExperiment !== selectedExperiment)) {
-    renderedPhase = phase;
-    renderedExperiment = selectedExperiment;
-    byId("phase-code").textContent = current.code;
-    byId("phase-number").textContent = `${String(phase + 1).padStart(2, "0")} / ${String(phases.length).padStart(2, "0")}`;
-    const station = `IP${experiment.ip} · ${experiment.name}`;
-    byId("phase-title").textContent = isCollision ? station : current.title;
-    byId("phase-description").textContent = isCollision ? experiment.overview : current.description;
-    byId("energy-label").textContent = current.energyLabel ?? (current.time < injectionTime ? tr("추출 운동 에너지") : tr("빔당 에너지"));
-    byId("detail-label").textContent = current.label;
-    byId("detail").textContent = current.detail;
-    const view = isCollision ? station + tr(" 확대") : current.view;
-    byId("machine-view-title").textContent = view;
-    byId("machine-projection").textContent = isCollision ? tr("종단면 · 빔 축을 옆에서 본 개념도") : tr("개념도 · 축척 없음");
-    byId("machine-caption").textContent = current.caption;
-    machineCanvas.setAttribute("aria-label", view + ". " + current.caption);
-    byId("bunch-caption").textContent = bunchDescriptions[current.id];
-    bunchCanvas.setAttribute("aria-label", bunchDescriptions[current.id]);
-    const topic = isCollision ? selectedExperiment : current.id;
-    byId("topic-link").href = preferenceLink(`principles.html#${topic}`);
-  }
-  const ramp = mix(.45, 6.8, clamp((elapsed - rampTime) / (squeezeTime - rampTime), 0, 1));
-  const energy = current.energy ?? (ramp < 1 ? `${Math.round(ramp * 1000)} GeV` : `${ramp.toFixed(2)} TeV`);
-  if (renderedEnergy !== energy) {
-    renderedEnergy = energy;
-    const [value, unit] = energy.split(" ");
-    const small = document.createElement("small");
-    small.textContent = unit;
-    byId("energy").replaceChildren(value + " ", small);
-  }
-  if (progressBar.value < firstCollisionTime) {
-    progressBar.value = Math.min(elapsed, firstCollisionTime);
-  }
-  updateTransferCounters();
-  const eventCaption = byId("collision-event-caption");
-  eventCaption.hidden = !(isCollision && crossing.event);
-  if (!eventCaption.hidden) {
-    const eventLabel = tr("예시 · ") + collisionEventLabel(crossing.event);
-    if (eventCaption.textContent !== eventLabel) eventCaption.textContent = eventLabel;
-  }
-  const count = crossing.count;
-  const crossingLabel = filling ? "IP"+experiment.ip+" · "+filling.pairs[experiment.ip][3564]+filling.say("쌍"," pairs") : tr`IP${experiment.ip} · 번치 교차 ${count.toLocaleString(appLocale)}회`;
-  if (renderedCrossingLabel !== crossingLabel) {
-    renderedCrossingLabel = crossingLabel;
-    crossingCounter.textContent = crossingLabel;
-  }
-  drawMap(phase);
-  drawMachine(phase);
-  drawBunchView(phase);
-}
-
-let lastSlotTime;
-function tick(now) {
-  startedAt ??= now;
-  advanceCamera(now);
-  if (filling) {
-    const dt=Math.min(.1,(now-(lastSlotTime??now))/1000);
-    lastSlotTime=now;
-    filling.advance(dt);
-    frame=frameAt(frame.elapsed+(filling.clock.paused?0:dt));
-  } else frame = frameAt(initialElapsed + (now - startedAt) / 1000);
-  update();
-  requestAnimationFrame(tick);
-}
-
-function selectMapArea(index = -1) {
-  mapSelection = index;
-  const stage = phases[index]?.id;
-  collisionOptions.hidden = stage !== "collision";
-  moveCamera(index < 0 ? overviewCamera : stage === "collision" ? collisionCamera(collisionExperiments[selectedExperiment])
-    : phaseCameras[stage] ?? meyrinCamera);
-  byId("map-area").textContent = camera.label;
-  mapOverviewButton.setAttribute("aria-pressed", String(index < 0));
-  mapZoomOutButton.disabled = index < 0;
-  phaseButtons.forEach((button, buttonIndex) => {
-    button.setAttribute("aria-pressed", String(buttonIndex === index));
-  });
-  update();
-}
-
-mapOverviewButton.addEventListener("click", () => selectMapArea());
-mapZoomOutButton.addEventListener("click", () => {
-  const zoom = camera.zoom / 1.28;
-  if (zoom <= 1.08) {
-    selectMapArea();
-  } else {
-    moveCamera({ ...camera, zoom });
-    drawMap(renderedPhase);
-  }
-});
-phaseButtons.forEach((button, index) => button.addEventListener("click", () => selectMapArea(index)));
-for (const button of collisionButtons) {
-  button.addEventListener("click", () => {
-    selectedExperiment = button.dataset.collisionExperiment;
-    collisionButtons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
-    selectMapArea(phases.indexOf(phaseById.collision));
-  });
-}
-new ResizeObserver(() => drawMap(renderedPhase)).observe(mapCanvas);
-new ResizeObserver(() => drawMachine(renderedPhase)).observe(machineCanvas);
-new ResizeObserver(() => drawBunchView(renderedPhase)).observe(bunchCanvas);
-update();
-requestAnimationFrame(tick);

@@ -160,7 +160,7 @@ function drawBunchCrossing(context, crossing, ip, size) {
   label(context, state, bunchCenter, 94, { size: size - 1, align: "center", color: ink.muted });
 }
 
-function drawBunchStructure(canvas, stage, { progress, ready }, frame, experiment) {
+function drawBunchStructure(canvas, stage, { progress, ready }, frame) {
   const surface = drawing(canvas, 332, 109);
   if (!surface) return;
   const { context, cssScale } = surface;
@@ -189,7 +189,7 @@ function drawBunchStructure(canvas, stage, { progress, ready }, frame, experimen
       drawBeamDensities(context, stage, frame, size);
       break;
     case "collision":
-      drawBunchCrossing(context, frame.collisions[experiment], collisionExperiments[experiment].ip, size);
+      drawBunchCrossing(context, frame.crossing, collisionExperiments.cms.ip, size);
       break;
   }
 }

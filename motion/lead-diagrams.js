@@ -1,5 +1,6 @@
 "use strict";
 
+// The proton journey shares the PS, SPS, LHC and collision views below.
 // Diagrams use the same simulation clock as the map, not independent timers.
 // Only the geometry in these drawings is schematic. Readouts and drawings
 // use the same setting, including when playback is stopped.
@@ -87,18 +88,6 @@ const leadDiagrams=(()=>{
       rect(c,x,top,w,h,color,"42");
       for(let i=4;i<w-1;i+=5)stroke(c,x+i,top+1,x+i,top+h-1,color+"a0",1.2);
     }
-  }
-  function packet(c,x,y,color,r=1){
-    c.save();
-    c.translate(x,y);
-    c.scale(r,r);
-    c.fillStyle=color+"38";
-    c.beginPath();
-    c.ellipse(0,0,9,5,0,0,tau);
-    c.fill();
-    for(const [dx,dy] of [[-5,-1],[-2,2],[3,-2],[5,1]])disc(c,dx,dy,1.8,color);
-    particle(c,0,0,2.8,color);
-    c.restore();
   }
   function guide(c,x,y,x2,y2,color=muted){
     stroke(c,x,y,x2,y2,color,1.5);
@@ -361,45 +350,72 @@ const leadDiagrams=(()=>{
     const now=cycle(t,7);
     return {now,split:ramp(now,1.45,4.3),energy:ramp(now,.3,5.9)};
   }
-  function ps(c,t){
+  // Interpolate between RF harmonics. Keep a fixed sample of particles as
+  // each parent bucket divides, so a split does not create particles.
+  function psBuckets(t,limit){
     const {now,split,energy}=psState(t);
+    const counts=limit?[1,3,6,12]:[2,4];
+    const last=limit?counts.indexOf(limit):1;
+    const u=limit?unit((now-.65)/4.95)*last:split;
+    const step=Math.min(Math.floor(u)+1,last);
+    const a=counts[Math.max(0,step-1)], b=counts[step];
+    const f=limit?ease(u-step+1):split;
+    const center=(i,n)=>32+376*(i+.5)/n;
+    const centers=Array.from({length:b},(_,i)=>
+      mix(center(Math.floor(i*a/b),a),center(i,b),f));
+    return {now,energy,a,b,f,centers};
+  }
+  function ps(c,t,{split:limit}={}){
+    const {now,energy,a,b,f,centers}=psBuckets(t,limit);
+    const pitch=mix(376/a,376/b,f);
+    const width=mix(46/a,46/b,f);
     text(c,lang("RF 전압","RF voltage"),82,19);
-    text(c,(.072+5.828*energy).toFixed(2)+" GeV/u",286,19,cyan);
-    // Two RF harmonics, with the second mode steadily replacing the first.
-    const wells=[], profile=[];
+    text(c,limit?(2+23*energy).toFixed(1)+" GeV":(.072+5.828*energy).toFixed(2)+" GeV/u",286,19,cyan);
+    const baseline=limit?237:246;
+    const wells=[],profile=[],voltage=[];
     for(let x=32;x<=408;x++){
-      const a=tau*(x-126)/188;
-      const potential=(1-split)*Math.cos(a)-split*Math.cos(2*a);
+      const angle=tau*(x-32)/376;
+      const potential=-mix(Math.cos(a*angle),Math.cos(b*angle),f);
       wells.push([x,123+32*potential]);
+      voltage.push([x,59+22*mix(Math.sin(a*angle),Math.sin(b*angle),f)]);
       let sum=0;
-      for(const m of [126,314])for(const s of [-1,1]){
-        const z=(x-m-s*47*split)/mix(21,13,split);
-        sum+=Math.exp(-.5*z*z)*10.5/mix(21,13,split);
+      for(const center of centers){
+        const z=(x-center)/width;
+        sum+=Math.exp(-.5*z*z)*46/(b*width);
       }
-      profile.push([x,246-36*sum]);
+      profile.push([x,baseline-32*sum]);
     }
     axis(c,22,55,59);
     stroke(c,32,59,408,59,line);
-    traced(c,wells.map(([x,y],i)=>[x,59+(wells[Math.min(376,i+1)][1]-y)*9]),field,1.8);
+    traced(c,voltage,field,1.8);
     traced(c,wells,muted,2);
-    for(const m of [126,314]){
-      for(const s of [-1,1])for(let k=0;k<32;k++){
-        const a=k*2.4+now*2.3,r=Math.sqrt((k+1)/32);
-        const d=mix(42,19,split)*r*Math.cos(a);
-        const x=m+s*47*split+d;
-        const base=wells[Math.round(x)-32][1];
-        disc(c,x,base-3-22*(1+r*Math.sin(a))*.58,2,s===1?cyan:ion);
-      }
+    const samples=limit?144:128;
+    for(let k=0;k<samples;k++){
+      const i=Math.floor(k*b/samples);
+      const angle=k*2.4+now*2.3, r=Math.sqrt(((k*53)%samples+1)/samples);
+      const x=centers[i]+.22*pitch*r*Math.cos(angle);
+      const base=wells[clamp(Math.round(x)-32,0,376)][1];
+      disc(c,x,base-3-13*(1+r*Math.sin(angle)),b>6?1.5:2,i%2?cyan:ion);
     }
-    text(c,lang("번치 분할","Split")+"   2 → 4",216,185,white,16);
-    axis(c,25,420,246);
+    const sequence=limit?[1,3,6,12].filter(n=>n<=limit).join(" → "):"2 → 4";
+    text(c,lang("번치 분할","Split")+"   "+sequence,216,185,white,16);
+    axis(c,25,420,baseline);
     traced(c,profile,cyan,2);
     c.fillStyle=cyan+"24";c.fill();
-    if(split>.96){
-      measure(c,79,173,260,amber);
-      text(c,"100 ns",126,275,amber,14);
+    if(limit){
+      psTimeTicks(c,32,408,baseline,Math.max(14,labelFloor));
+      text(c,lang("도착 시간 (ns)","Arrival time (ns)"),220,277,muted,14);
+      if(b===12 && f>.96){
+        measure(c,centers[0],centers[1],201,amber);
+        text(c,"25 ns",64,183,amber,14);
+      }
+    }else{
+      if(f>.96 && b===4){
+        measure(c,centers[0],centers[1],260,amber);
+        text(c,"100 ns",(centers[0]+centers[1])/2,275,amber,14);
+      }
+      text(c,lang("도착 시간","Arrival time"),333,267,muted,14);
     }
-    text(c,lang("도착 시간","Arrival time"),333,267,muted,14);
   }
 
   function spsState(t,delay){
@@ -407,7 +423,57 @@ const leadDiagrams=(()=>{
     const slip=ramp(now,1.1,4.05), merge=ramp(now,4.1,5.35);
     return {now,slip,merge,shift:delay*slip,energy:ramp(now,5.35,7.6)};
   }
-  function sps(c,t,{delay}){
+  // Protons occupy consecutive batches. No lead-ion phase slip is applied.
+  // Compare predicted arrivals in the receiving machine's time frame.
+  // Offsets are illustrative. Both bunches get the same timing correction.
+  function protonSpsState(t,snapshot){
+    const now=[cycle(t,16),1,5,8,12,13.8][snapshot];
+    const spsError=2*(1-ramp(now,1.5,4.4));
+    const lhcError=-(1-ramp(now,8.4,11.5));
+    const energy=25+425*ramp(now,5.2,7.4);
+    const step=now<4.4?0:now<7.4?1:now<11.5?2:now<12.5?3:4;
+    return {now,spsError,lhcError,energy,step};
+  }
+  function protonSps(c,{spsError,lhcError,step}){
+    const left=75, right=365, scale=(right-left)/25;
+    // The two LHC rows compare separate extraction cycles at the same RF phase.
+    function row(y,name,count,error,visible,color){
+      const pitch=(right-left)/count;
+      const titleY=count===1?12:y-25;
+      text(c,name,27,titleY,color,16,"left");
+      text(c,count===1?lang("도착 시간 (ns)","Arrival time (ns)"):count+" × "+25/count+" ns",385,titleY,muted,16,"right");
+      if(count===1){
+        for(let ns=0;ns<=25;ns+=5){
+          const x=left+ns*scale;
+          text(c,String(ns),x,y-21,muted,14);
+          if(ns>0 && ns<25)stroke(c,x,y-5,x,y+5,muted);
+        }
+      }
+      axis(c,26,414,y);
+      for(let i=0;i<=count;i++){
+        const target=i===0||i===count;
+        orbit(c,left+i*pitch,y,10,10,target?color:muted,target?2:1);
+      }
+      if(!visible)return;
+      for(const x of [left,right]){
+        const pos=x+error*scale;
+        if(error)stroke(c,x,y,pos,y,color,2);
+        particle(c,pos,y,5,color);
+      }
+    }
+    row(54,"PS   · 40 MHz",1,0,true,white);
+    row(108,"SPS  · 200 MHz",5,spsError,true,white);
+    row(161,"TI2 → P2 · LHC B1",10,lhcError,step>=2,cyan);
+    row(214,"TI8 → P8 · LHC B2",10,lhcError,step>=2,amber);
+    text(c,"LHC · 400 MHz",32,237,muted,14,"left");
+    text(c,lang("도착 시간 →","Arrival time →"),405,237,muted,14,"right");
+    const error=step<2?spsError:lhcError;
+    const delta=Math.round(error*100)/100;
+    const status=step===4?lang("추출","Extraction"):step===1?lang("SPS 포획","SPS capture"):step===3?lang("위상 고정","Phase locked"):step===0?"PS → SPS":"SPS → LHC";
+    text(c,status+"   Δt = "+(delta>0?"+":"")+delta.toFixed(2)+" ns",220,265,white,17);
+  }
+  function sps(c,t,{delay,snapshot}){
+    if(snapshot!==undefined)return protonSps(c,protonSpsState(t,snapshot));
     const {now,shift,merge,energy}=spsState(t,delay);
     const ready=delay===50, pitch=88, offset=shift*pitch/100;
     const moving=merge>0&&merge<1;
@@ -497,7 +563,29 @@ const leadDiagrams=(()=>{
   function injectionAge(now,i,j){
     return now-(1.22+i*1.55+j*.16);
   }
-  function lhc(c,t,{proton,station}){
+  function drawLhcMap(c,t,target){
+    const {now,fieldFraction}=lhcState(t,target);
+    for(const [i,beam] of injectionSites.entries()){
+      for(let j=0;j<4;j++){
+        const age=injectionAge(now,i,j);
+        if(age< -1.1){
+          particle(c,...atLoop(spsRoute,beam.spsExit+(age+1.1)/2.1),2.4,beam.color);
+        }else if(age<0){
+          particle(c,...transferRoutes[i].at(1+age/1.1),2.5,beam.color);
+        }else{
+          const u=beam.progress+beam.direction*age*turnsPerSecond;
+          particle(c,...atLoop(lhcRoute,u,beam.direction*3),2.7,beam.color);
+        }
+      }
+    }
+    if(now>4){
+      c.save();
+      c.globalAlpha*=fieldFraction*.55;
+      drawRoute(c,lhcRoute,ink.field,2.5);
+      c.restore();
+    }
+  }
+  function lhc(c,t,{proton,station,pp}){
     if(station)return stationView(c,t,station);
     const {now,p,fieldFraction,perNucleon}=lhcState(t,proton);
     const x=115,y=137;
@@ -549,6 +637,11 @@ const leadDiagrams=(()=>{
       stroke(c,256,base,256+143*fieldFraction,base,color,5);
     }
     text(c,"pₚ = "+p.toFixed(3)+" TeV/c",116,249,white,15);
+    if(pp){
+      text(c,"E ≈ "+p.toFixed(3)+" TeV",319,249,cyan,16);
+      text(c,lang("양성자 한 개당","Per proton"),319,273,muted,14);
+      return;
+    }
     text(c,"p/A = "+perNucleon.toFixed(3),322,249,cyan,16);
     text(c,"× 82/208",276,273,muted,14);
     text(c,"TeV/c",376,273,cyan,14);
@@ -580,9 +673,9 @@ const leadDiagrams=(()=>{
     });
     return [e.ip,{...e,layers}];
   }));
-  function collision(c,t,{b,area},ip){
+  function collision(c,t,{b,area,protonCrossing},ip){
     const experiment=sections.get(ip);
-    const {nearby,flash}=crossing(t,ip);
+    const {nearby,flash}=protonCrossing || crossing(t,ip);
     const x0=22, w=396, axisY=90;
     const mid=x0+w*experiment.origin/640;
     text(c,"IP"+ip+"  /  "+experiment.name,214,17,white,17);
@@ -606,7 +699,7 @@ const leadDiagrams=(()=>{
       arrow(c,x,yAt(x,d),d>0?0:Math.PI,beam.color,7);
     }
     for(const {bunch,local} of nearby){
-      const x=mid+local*w;
+      const x=mid+local*w*(protonCrossing ? .5 : 1);
       if(x<x0||x>x0+w)continue;
       packet(c,x,yAt(x,bunch.beam.direction),bunch.beam.color,.8);
     }
@@ -620,6 +713,26 @@ const leadDiagrams=(()=>{
     text(c,"← B2",383,144,amber,14);
     text(c,flash?lang("번치 교차","Crossing"):nearby.length?lang("번치 통과","In transit"):lang("빈 구간","Gap"),222,158,flash?white:muted,14);
     stroke(c,19,176,421,176,line);
+    if(protonCrossing){
+      // Project the same bunches along the beam axis instead of drawing nuclei.
+      text(c,lang("번치의 종방향 분포","Longitudinal density"),220,195,muted,14);
+      stroke(c,x0,265,x0+w,265,line);
+      stroke(c,mid,207,mid,273,muted);
+      for(const beam of injectionSites){
+        const centers=nearby.filter(({bunch})=>bunch.beam===beam).map(({local})=>mid+local*w/2);
+        const points=[];
+        for(let x=x0;x<=x0+w;x+=2){
+          let height=0;
+          for(const center of centers)height+=Math.exp(-.5*((x-center)/9)**2);
+          points.push([x,265-44*height]);
+        }
+        traced(c,points,beam.color,1.8);
+        c.lineTo(x0+w,265);c.lineTo(x0,265);
+        c.fillStyle=beam.color+"33";c.fill();
+      }
+      if(flash)particle(c,mid,222,5*flash,white);
+      return;
+    }
     // Independent transverse geometry: an overlap is not a triggered event.
     const r=37, dx=b*r/2, center=119, y=233;
     for(const [sign,color] of [[-1,cyan],[1,amber]]){
@@ -640,67 +753,7 @@ const leadDiagrams=(()=>{
     text(c,lang("겹침 ","Overlap ")+area.toFixed(1)+"%",303,246,cyan,17);
   }
 
-  // A single abort, slowed to show the empty gap BEFORE the first kick.
-  const dumpCount=18;
-  function dumpState(t){
-    const now=cycle(t,8.8);
-    const field=ramp(now,1.5,2.95);
-    return {now,field,age:j=>now-3.12-j*.17};
-  }
-  function dump(c,t,{protection}){
-    const {now,field:strength,age}=dumpState(t);
-    text(c,protection?lang("허가 해제","Interlock"):lang("운전 종료","End of fill"),90,18);
-    text(c,lang("키커 자기장","Kicker field"),310,18,amber);
-    const x=u=>18+Math.min(4.55,u)*88;
-    measure(c,x(1.5),x(3.12),36,cyan);
-    text(c,"3 µs",192,54,cyan,14);
-    for(let j=0;j<8;j++){
-      for(const start of [.1,3.12])disc(c,x(start+.17*j),94,3.2,cyan);
-    }
-    axis(c,17,423,105);
-    const linePoints=Array.from({length:90},(_,i)=>[x(i*.05),82-33*ramp(i*.05,1.5,2.95)]);
-    traced(c,linePoints,amber,2);
-    stroke(c,x(now),47,x(now),108,white);
-    particle(c,x(now),82-33*strength,3.6,amber);
-    text(c,now<1.5?lang("순환","Circulating"):now<3.12?lang("빈 구간 · 상승","Abort gap · rise"):age(dumpCount-1)<1.65?lang("P6 추출","P6 extraction"):lang("흡수 완료","Absorbed"),200,126,white,15);
-    const path=[[14,225],[75,225],[155,207],[238,171],[304,171]];
-    pipe(c,14,280,225,4);
-    traced(c,path,line,9);
-    traced(c,path,cyan,1.4);
-    for(const [i,name] of ["MKD","MSD","MKB"].entries()){
-      const [x,y]=path[i+1];
-      coil(c,x-19,y,38,9,i?field:amber);
-      text(c,name,x,y+(i===1?-33:35),white,15);
-    }
-    for(const r of [51,46,34,21,8])orbit(c,361,203,r,r,r>40?muted:line,r===46?3:1);
-    text(c,"TDE",361,271);
-    // Dilution pattern in the transverse plane, not a literal trajectory.
-    const spot=j=>{
-      const r=40-19*j/dumpCount,a=2.7+j*.6;
-      return [361+r*Math.cos(a),203+r*Math.sin(a)];
-    };
-    const paint=[];
-    for(let j=0;j<dumpCount;j++){
-      const f=age(j);
-      if(f<-.38)continue;
-      if(f>=1.65){
-        paint.push(spot(j));
-        disc(c,...spot(j),7,amber+"60");
-        particle(c,...spot(j),3,amber);
-      }else{
-        const u=(f+.38)/.38;
-        if(f<0)particle(c,mix(14,75,u),225,3.5,cyan);
-        else{
-          const nodes=[...path.slice(1),spot(j)], seg=f/1.65*4;
-          const k=Math.floor(seg);
-          const p=nodes[k].map((v,i)=>mix(v,nodes[k+1][i],seg-k));
-          particle(c,...p,3.4,cyan);
-        }
-      }
-    }
-    if(paint.length>1)traced(c,paint,amber,1.3);
-    if(now<1.5)for(let j=0;j<4;j++)particle(c,14+261*frac(now*.75+j*.25),225,3,cyan);
-  }
+  const dump = beamDump.draw;
 
   function register(c,id,state,ip){
     const s=ions.find(v=>v.id===id);
@@ -766,16 +819,23 @@ const leadDiagrams=(()=>{
     return ({leir:7.9,ps:5.7,sps:7,lhc:10.5,ip:.04,dump:6.7})[id]||0;
   }
   const views={dump,source,linac,foil,leir,ps,strip:foil,sps,lhc,ip:collision};
+  function prepare(plate){
+    labelFloor=Math.min(18.5,13/plate.cssScale);
+    ({cyan,amber,ion,line,muted,field,white,surface,rail}=ink);
+  }
+  function drawProton(plate,id,t,state){
+    prepare(plate);
+    views[id](plate.context,t,state,5);
+  }
   function draw(id,t,state,ip){
     const plate=drawing(byId("ionView"),440,288);
     if(!plate)return;
-    labelFloor=Math.min(18.5,13/plate.cssScale);
-    ({cyan,amber,ion,line,muted,field,white,surface,rail}=ink);
+    prepare(plate);
     inspect.begin(plate.context);
     views[id](plate.context,t,state,ip);
     if(!state.station)register(plate.context,id,state,ip);
     inspect.finish(plate.context);
   }
-  return {setting,chargeName,draw,sceneTime,turnsPerSecond,sectorTime,slots,crossing,
-    leirState,leirPosition,psState,spsState,lhcState,injectionAge,dumpState,dumpCount};
+  return {drawProton,drawLhcMap,psBuckets,protonSpsState,setting,chargeName,draw,sceneTime,turnsPerSecond,sectorTime,slots,crossing,
+    leirState,leirPosition,psState,spsState,lhcState,injectionAge};
 })();
