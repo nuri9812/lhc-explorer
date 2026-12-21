@@ -227,21 +227,21 @@ function backedLabel(c,name,x,y,options){
 }
 
 function connectMap(c,points,surface,progress){
-  const center=[mapWidth/2,mapHeight/2];
-  const {visibleWidth:w,visibleHeight:h,cssScale}=surface;
-  const mobile=matchMedia("(max-width:760px)").matches;
-  const left=center[0]-w/2,top=center[1]-h/2;
-  const start=mobile?[center[0],top]:[left,center[1]];
-  const elbow=mobile?[start[0],top+h*.11]:[left+w*.12,start[1]];
+  const {visibleWidth:w,cssScale}=surface;
+  const sideBySide=!matchMedia("(max-width:760px)").matches;
+  const start=[(mapWidth-w)/2,mapHeight/2];
+  const elbow=[start[0]+w*.12,start[1]];
   const width=1/cssScale, radius=12*width;
   c.save();
   c.globalAlpha=progress;
-  traced(c,[start,elbow],ink.cyan,width);
+  if(sideBySide)traced(c,[start,elbow],ink.cyan,width);
   for(const [x,y] of points){
-    const a=Math.atan2(y-elbow[1],x-elbow[0]);
-    const end=[x-radius*Math.cos(a),y-radius*Math.sin(a)];
-    traced(c,[elbow,end],ink.surface+"bb",3*width);
-    traced(c,[elbow,end],ink.cyan,width);
+    if(sideBySide){
+      const a=Math.atan2(y-elbow[1],x-elbow[0]);
+      const end=[x-radius*Math.cos(a),y-radius*Math.sin(a)];
+      traced(c,[elbow,end],ink.surface+"bb",3*width);
+      traced(c,[elbow,end],ink.cyan,width);
+    }
     c.beginPath();
     c.arc(x,y,radius,0,tau);
     c.strokeStyle=ink.surface; c.lineWidth=3*width; c.stroke();

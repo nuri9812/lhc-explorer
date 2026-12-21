@@ -85,7 +85,7 @@ function arrow(context, x, y, angle, color, size = 6) {
 function beamViews(schedule,close){
   const mobile=matchMedia("(max-width:760px)");
   const button=byId("beamSwitch"), scene=document.querySelector(".lead-scene");
-  let map=false,details=false;
+  let map=true,details=false;
   function update(){
     const showMap=mobile.matches&&map;
     scene.classList.toggle("map-only",showMap);
@@ -101,7 +101,7 @@ function beamViews(schedule,close){
   };
   mobile.addEventListener("change",update);
   return detail=>{
-    if(details!==detail)map=false;
+    if(details!==detail)map=!detail;
     details=detail;
     update();
   };
