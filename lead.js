@@ -206,9 +206,8 @@ function select(){
   if(stage>=8)port=Math.max(0,ports.findIndex(p=>p[0].toLowerCase()===which));
   if(detail)mapPoint=null;
   if(revealScene||stage!==oldStage||port!==oldPort||route==="all"||!route){
-    // The landing view is the full map. Explicit steps always focus,
-    // even if the hash or the interaction point hasn't changed.
-    overview=!revealScene&&(!route||route==="all"||oldStage===undefined&&id==="ip"&&!detail);
+    // A bare URL starts at the ion source, just like #source.
+    overview=!revealScene&&(route==="all"||oldStage===undefined&&id==="ip"&&!detail);
     if(!revealScene)mapPoint=null;
     leadMap.resetZoom();
     sceneStart=elapsed;
@@ -233,8 +232,10 @@ function select(){
   byId("nextIon").disabled=last;
   buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(port===i)));
   byId("ports").hidden=stage<8||id==="dump";
-  byId("details").hidden=byId("study").hidden=!detail;
-  byId("mapView").hidden=detail;
+  byId("study").hidden=!detail;
+  showBeamView(detail);
+  byId("bend").hidden=stage<1||stage>3;
+  if(byId("bend").hidden)byId("bend").open=false;
   byId("more").setAttribute("aria-controls",detail?"mapView":"details");
   byId("simTab").href=link(stage,false);
   byId("detailTab").href=link(stage,true);
@@ -504,7 +505,7 @@ function render(now){
     filling.display(ports[port][1]);
   }
   const t=leadDiagrams.sceneTime(journey[stage].id,elapsed-sceneStart,paused);
-  if(!detail)leadMap.draw(t,now);
+  if(!byId("mapView").hidden)leadMap.draw(t,now);
   leadDiagrams.draw(journey[stage].id,t,diagramState,ports[port][1]);
   if(!paused)schedule();
 }
@@ -808,6 +809,15 @@ for(const [id,d] of [["zoomIn",1],["zoomOut",-1]]){
 }
 for(const event of ["palettechange","load"])window.addEventListener(event,()=>{markSelection(true);schedule();});
 document.fonts.ready.then(schedule);
+const showBeamView=beamViews(schedule,inspect.close);
+byId("bend").querySelector("summary").textContent=lang("Linac3 → LEIR · 왜 180° 꺾을까?","Linac3 → LEIR · Why turn 180°?");
+byId("dipoles").textContent=lang("쌍극자석 4개","4 dipoles");
+byId("bendText").textContent=lang(
+  "Linac3에서 나온 빔은 LEIR로 이어지는 이송선에 들어가기 위해 방향을 반대로 돌립니다. ITE 구간의 쌍극자석 4개가 수평으로 총 180° 꺾습니다. 자기력은 이온의 진행 방향에 직각으로 작용해 속력은 그대로 두고 방향을 바꿉니다.",
+  "The beam leaving Linac3 reverses direction to join the transfer line to LEIR. Four dipole magnets in ITE bend it through a total of 180° horizontally. The magnetic force acts at right angles to the motion, changing direction while keeping the speed constant.");
+byId("bendReturn").textContent=lang(
+  "첫 박막을 지난 Pb⁵⁴⁺ 이온은 공용 구간 ETL에서 EI로 갈라져 LEIR에 들어갑니다. LEIR에서 가속한 뒤에는 자석 설정을 바꿔 같은 ETL을 반대 방향으로 지나 PS로 보냅니다.",
+  "After the first foil, Pb⁵⁴⁺ ions follow the shared ETL section and branch into EI to enter LEIR. After acceleration in LEIR, the magnets are reset so the beam can travel through ETL in reverse on its way to the PS.");
 select();
 playback();
 schedule();

@@ -1,6 +1,6 @@
 # Meyrin injector plan
 
-The proton page draws the local plan in metres relative to the centre of the PS.
+The proton and lead pages draw the local plan in metres relative to the centre of the PS.
 The axes follow the reference drawings, with x right and y down. The orientation
 does not imply north up. No survey coordinates or tunnel depths are implied.
 
@@ -22,3 +22,8 @@ does not imply north up. No survey coordinates or tunnel depths are implied.
   [Linac3 sections](https://indico.cern.ch/event/817381/contributions/3412291/attachments/1835896/3177225/LINACS_chavannes.pdf#page=11)
   are shown as a single 17 m axis. The source return bend, individual magnets
   and exact fine geometry at junctions are omitted.
+
+- [LEIR injection optics, EPAC 2006](https://epaper.kek.jp/e06/PAPERS/WEPCH046.PDF)
+  describes the four horizontal ITE dipoles giving a total bend of 180°.
+  The map approximates this with a semicircle. The inset separates the four
+  magnets for clarity. Foil markers and magnet spacing are illustrative.

@@ -80,3 +80,29 @@ function arrow(context, x, y, angle, color, size = 6) {
   traced(context, [[-size, -size / 2], [0, 0], [-size, size / 2]], color, 1.5);
   context.restore();
 }
+
+// Both beam journeys keep the same running simulation across mobile views.
+function beamViews(schedule,close){
+  const mobile=matchMedia("(max-width:760px)");
+  const button=byId("beamSwitch"), scene=document.querySelector(".lead-scene");
+  let map=false,details=false;
+  function update(){
+    const showMap=mobile.matches&&map;
+    scene.classList.toggle("map-only",showMap);
+    byId("mapView").hidden=details&&!showMap;
+    byId("details").hidden=!details||showMap;
+    button.textContent=showMap?(details?lang("설명 보기","Show details"):lang("확대 보기","Show close-up")):lang("지도 보기","Show map");
+    schedule();
+  }
+  button.onclick=()=>{
+    close();
+    map=!map;
+    update();
+  };
+  mobile.addEventListener("change",update);
+  return detail=>{
+    if(details!==detail)map=false;
+    details=detail;
+    update();
+  };
+}

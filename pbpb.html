@@ -26,6 +26,7 @@
   <script defer src="lead-after.js"></script>
   <script defer src="motion/index.js"></script>
   <script defer src="motion/beam-dump.js"></script>
+  <script defer src="motion/meyrin.js"></script>
   <script defer src="lead-map.js"></script>
   <script defer src="collision-experiments.js"></script>
   <script defer src="motion/lead-diagrams.js"></script>
@@ -49,7 +50,28 @@
 <main class="frame">
   <nav id="ionSteps" aria-label="운전 단계별 기술"></nav>
   <section class="lead-scene" aria-labelledby="headline">
-    <div class="plate drawing">
+    <button type="button" id="beamSwitch" aria-controls="beamDrawing mapView details"></button>
+    <details id="bend" hidden>
+      <summary>Linac3 → LEIR · 180°</summary>
+      <div>
+        <svg viewBox="0 0 260 108" aria-hidden="true">
+          <g fill="none" stroke="currentColor">
+            <path d="M43 93V52a42 42 0 0 1 84 0v41" stroke-width="2"/>
+            <path d="M43 52a42 42 0 0 1 84 0" stroke-width="11" stroke-dasharray="25 8" stroke-dashoffset="-4"/>
+          </g>
+          <path fill="currentColor" d="M36 81l7-13 7 13zm84-12h14l-7 13z"/>
+          <g fill="currentColor" font-size="14" text-anchor="middle">
+            <text x="85" y="55">180°</text><text x="43" y="106">Linac3</text>
+            <text x="150" y="106">ETL → LEIR</text><text x="198" y="36">ITE</text>
+            <text id="dipoles" x="198" y="57"></text>
+          </g>
+        </svg>
+        <div><p id="bendText"></p><p id="bendReturn"></p>
+          <a href="https://epaper.kek.jp/e06/PAPERS/WEPCH046.PDF">EPAC 2006 · LEIR injection line ↗</a>
+        </div>
+      </div>
+    </details>
+    <div class="plate drawing" id="beamDrawing">
       <div class="tools">
         <h2 id="diagramTitle"></h2><span id="charge"></span>
         <button id="freeze"></button>
@@ -86,6 +108,7 @@
           <button id="zoomOut">−</button><button id="zoomIn">+</button>
         </div>
         <div class="canvas-box"><canvas id="ionMap" role="img" aria-describedby="mapNote"></canvas></div>
+        <div id="meyrinKey" hidden><span>p⁺</span><span>Pb</span><small></small></div>
       </div>
       <article id="details" aria-labelledby="detailTitle" hidden>
         <h2 id="detailTitle"></h2>
@@ -119,6 +142,11 @@
     <p id="legend"></p><p id="mapNote"></p><p class="visualization-note" hidden></p>
     <a id="more" aria-controls="details"></a><a id="related" hidden></a>
     <a id="citation"></a><span id="evidence" hidden></span>
+    <span id="meyrinRefs" hidden>
+      <a href="https://indico.cern.ch/event/748690/contributions/3456867/attachments/1888186/3113236/CernAccelerators.pdf#page=3">CERN · PS complex ↗</a>
+      <a href="https://indico.cern.ch/event/560057/attachments/1322402/1983727/Dimov_V_5_August_BE_seminnar.pdf#page=2">CERN · Linac4 ↗</a>
+      <a href="https://indico.cern.ch/event/418179/attachments/866675/1213089/ACADTRAIN0205.pdf#page=13">CERN · Linac3–LEIR–PS ↗</a>
+        </span>
     <a href="references.html#lead" id="allRefs"></a>
   </aside>
   <section id="notes" aria-labelledby="headline"></section>

@@ -275,8 +275,8 @@ function select() {
   byId("previousIon").disabled = stage === 0;
   const last = stage === phases.length-1;
   byId("nextIon").disabled = last;
-  byId("mapView").hidden = detail;
-  byId("details").hidden = byId("study").hidden = !detail;
+  showBeamView(detail);
+  byId("study").hidden = !detail;
   byId(detail ? "simTab" : "detailTab").removeAttribute("aria-current");
   byId(detail ? "detailTab" : "simTab").setAttribute("aria-current","page");
   byId("simTab").href = stageHash(stage,false);
@@ -343,7 +343,7 @@ function render(now) {
   if (selectedDetector) frame = frameAt(initialElapsed+beamElapsed);
   const detector = collisionExperiments.cms;
   if (!dumping) filling?.display(detector.ip);
-  if (!detail) protonMap.draw(now);
+  if (!byId("mapView").hidden) protonMap.draw(now);
   drawExperiment();
   if (!paused) schedule();
 }
@@ -359,6 +359,7 @@ byId("freeze").onclick = () => filling ? byId("slotPlay").click() : playback(!pa
 byId("fill").addEventListener("click",() => playback(filling.clock.paused));
 byId("fill").addEventListener("input",() => playback(filling.clock.paused));
 motion.reduced.addEventListener("change",e => { if (e.matches) playback(true); });
+const showBeamView=beamViews(schedule,closePanels);
 window.addEventListener("hashchange",select);
 document.addEventListener("DOMContentLoaded",() => {
   playback(paused);

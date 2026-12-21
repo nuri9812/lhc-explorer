@@ -1,39 +1,35 @@
 "use strict";
 
-// Only the survey view uses projected positions. The injector coordinates
-// below describe the order of the machines (Waagaard et al., Fig. 1).
 const leadMap=(()=>{
   const canvas=byId("ionMap");
   const camera=motion.camera();
-  const line=(...points)=>route(points);
-  const source=[74,332], first=[258,332], last=[311,90];
-  const leir=loop([[322,332],[287,287],[322,242],[378,242],[413,287],[378,332]]);
-  const ps=loop([[191,242],[115,166],[191,90],[267,166]]);
-  const path=[
-    line(source,[111,332]),line([111,332],[229,332]),line([229,332],[322,332]),
-    leir,line([322,242],[191,242]),ps,line([191,90],[404,90])
-  ];
-  const anchors=[source,[170,332],first,leir.at(.18),ps.at(.25),last];
+  const {linac3,toLeir,leir,leirToPs,ps,toSps}=meyrinMap;
+  const source=linac3.at(0), first=toLeir.at(.04), last=toSps.at(.53);
+  const anchors=[source,linac3.at(.5),first,leir.at(.24),ps.at(.63),last];
   const center=[mapWidth/2,mapHeight/2];
 
   let level=0;
   function resetZoom(){level=0;}
-  function zoomBy(delta){level=clamp(level+delta,-2,3);}
+  function zoomBy(delta){
+    // The fitted plan already shows the entire injector complex.
+    if(stage<6&&!overview&&level===0&&delta<0){
+      byId("overview").click();
+      return;
+    }
+    level=clamp(level+delta,-2,3);
+  }
   function focus(step,ip,overview,point){
     const local=step<6&&!overview;
     const target=overview?overviewCamera:local?meyrinCamera:
       point?{center:point.center,zoom:2.6}:
       step===6?phaseCameras.sps:step===7?phaseCameras.injection:collisionCamera({ip});
-    const anchor=anchors[step]||center;
-    // Interpolate both views independently while dissolving between them.
-    const zoom=[1.14,1.22,1.31,1.27,1.23,1.18][step]||1;
-    const inset=[mix(center[0],anchor[0],.36),clamp(mix(center[1],anchor[1],.24),211,238)];
-    camera.aim([...target.center,target.zoom,...inset,local?zoom:.86,local?1:0]);
-    byId("location").classList.toggle("schematic",local);
+    camera.aim([...target.center,target.zoom,local?1:0]);
+    byId("meyrinKey").hidden=byId("meyrinRefs").hidden=!local;
+    byId("meyrinKey").querySelector("small").textContent=lang("CERN 도면 기반 · 근사 배치","CERN plan · approximate");
     if(local)return {
-      title:lang("Meyrin · 연결도 (축척 없음)","Meyrin · not to scale"),
-      note:lang("이온원에서 SPS 입구까지 장치의 순서를 나타냅니다. 고리의 크기와 위치는 실제 지형과 다릅니다. 전체 지도에서는 주입기를 Meyrin 한 지점으로 표시합니다.",
-        "The diagram shows the order of the injectors, not their sizes or surveyed positions. They share a Meyrin marker on the full map.")
+      title:lang("Meyrin · 주입기","Meyrin · injectors"),
+      note:lang("청록색은 Linac3에서 LEIR과 PS를 거치는 납 이온 경로입니다. CERN 평면도에서 PS 반지름 100 m를 기준으로 위치를 추정했습니다. 박막 위치는 예시이며 SPS 방향은 TT2 일부만 표시합니다.",
+        "The cyan lead path runs via Linac3, LEIR and the PS. Positions follow the CERN plan scaled to the 100 m PS radius. Foil markers are illustrative. Only the start of TT2 towards the SPS is shown.")
     };
     const name=step===6?"SPS":step===7?"TI2 / TI8":"CERN · LHC";
     const key=lang("북쪽이 위입니다. Meyrin의 Linac3·LEIR·PS는 한 지점으로 묶었습니다. ","North up. Linac3, LEIR and PS share a Meyrin marker. ");
@@ -44,65 +40,52 @@ const leadMap=(()=>{
     };
   }
 
-  function injectors(c,t){
-    const active=[0,1,2,3,5,6][stage];
-    for(const [i,segment] of path.entries()){
-      drawRoute(c,segment,ink.rail,10);
-      drawRoute(c,segment,i===active?ink.cyan:i<active?ink.ion:ink.line,i===active?3:1.5);
+  function injectors(c,t,size){
+    meyrinMap.draw(c,"Pb",size);
+    disc(c,...source,3,ink.ion);
+    for(const [x,y] of [first,last])traced(c,[[x-2,y+4],[x+2,y-4]],ink.amber,2);
+    const dot=(path,u,color=ink.cyan)=>particle(c,...path.at(u),2.7,color);
+    if(stage===0)dot(linac3,.12*frac(t),ink.ion);
+    if(stage===1){
+      const u=frac(t/2);
+      dot(linac3,mix(u,u*u,.6*diagramState.gain),ink.ion);
     }
-    for(const ring of [leir,ps]){
-      const count=ring===ps?36:24;
-      for(let i=0;i<count;i++){
-        traced(c,[ring.at(i/count,-6),ring.at(i/count,6)],ink.line+"99",1.2);
+    if(stage===2){
+      const u=frac(t/3);
+      dot(toLeir,u,u<.04?ink.ion:ink.cyan);
+    }
+    if(stage===3){
+      const {pulses,turn,capture,now}=leadDiagrams.leirState(t,diagramState.cooling);
+      if(pulses<7)dot(toLeir,now/.7-pulses);
+      for(let j=0;j<pulses;j++)for(const i of [4,12]){
+        dot(leir,frac(leadDiagrams.leirPosition(turn,capture,j,now-.7*(j+1),i)));
       }
     }
-    orbit(c,...source,11,11,ink.ion,2);
-    disc(c,...source,5,ink.ion);
-    for(let x=116;x<229;x+=11){
-      c.fillStyle=stage===1?ink.cyan:ink.ion;
-      c.fillRect(x,321,6,22);
+    if(stage===4){
+      const {split}=leadDiagrams.psState(t);
+      for(const d of [-1,1])for(const offset of [0,.5])dot(ps,frac(t/2.8+offset+d*.08*split));
+      for(const offset of [0,.12])dot(leirToPs,frac(t/2.8+offset));
     }
-    for(const [x,y] of [first,last]){
-      traced(c,[[x-4,y+14],[x+4,y-14]],ink.amber,5);
-    }
-    for(const [x,y,angle] of [[99,332,0],[289,332,0],[244,242,Math.PI],[389,90,0]]){
-      arrow(c,x,y,angle,ink.white,8);
-    }
-    if(active!==undefined){
-      const segment=path[active];
-      const dot=(u,color=ink.cyan,r=3.5)=>particle(c,...segment.at(frac(u)),r,color);
-      if(segment===leir){
-        const {pulses,turn,capture,now}=leadDiagrams.leirState(t,diagramState.cooling);
-        if(pulses<7)particle(c,mix(first[0],322,now/.7-pulses),332,3.5,ink.cyan);
-        for(let j=0;j<pulses;j++)for(const i of [4,12]){
-          dot(leadDiagrams.leirPosition(turn,capture,j,now-.7*(j+1),i));
-        }
-      }else if(segment===ps){
-        const {split}=leadDiagrams.psState(t);
-        for(const d of [-1,1])for(const offset of [0,.5])dot(t/2.8+offset+d*.08*split);
-      }else if(stage===1){
-        const u=frac(t/2);
-        dot(mix(u,u*u,.6*diagramState.gain));
-      }else{
-        const count=stage===5?4:1;
-        for(let j=0;j<count;j++){
-          const u=frac(t/2.2-.08*j);
-          const stripped=stage===2?u>29/93:stage===5?u>120/213:true;
-          dot(u,stripped?ink.cyan:ink.ion);
-        }
-      }
+    if(stage===5)for(let j=0;j<4;j++){
+      const u=frac(t/2.2-.08*j);
+      dot(toSps,u,u<.53?ink.ion:ink.cyan);
     }
   }
 
-  function injectorLabels(c,size){
-    const labels=[
-      [ions[0].name,74,370],["Linac3",170,298],[ions[2].name,258,370],
-      ["LEIR",350,287],["PS",191,166],[lang("두 번째 박막","Second foil"),311,127],["SPS",424,90]
-    ];
-    for(const [i,[name,x,y]] of labels.entries()){
-      const w=Math.max(name.length*size*.75,44);
-      inspect.box(c,x-w/2,y-size,w,2*size,...destination(i));
+  function injectorLabels(c,size,r){
+    for(const [path,i] of [[ps,4],[toSps,5],[leir,3],[toLeir,2],[linac3,1]]){
+      const data=destination(i);
+      for(let j=0;j<=path.length/r;j++)inspect.circle(c,...path.at(j*r/path.length),r,...data);
+    }
+    anchors.forEach(([x,y],i)=>inspect.circle(c,x,y,Math.min(r,6),...destination(i)));
+    meyrinMap.annotate(c,"Pb",size,(n,x,y)=>{
+      inspect.box(c,x-2*size,y-size,4*size,3*size,...destination([null,null,1,3,4,6][n]));
+    });
+    for(const [i,name,x,y] of [[0,ions[0].name,8,190],[2,ions[2].name,-14,48],
+      [5,lang("두 번째 박막","Second foil"),-191,57]]){
+      traced(c,[anchors[i],[x,y]],ink.line,1);
       backedLabel(c,name,x,y,{align:"center",bold:i===stage,size,color:i===stage?ink.cyan:ink.white});
+      inspect.box(c,x-3*size,y-size,6*size,2*size,...destination(i));
     }
   }
 
@@ -145,18 +128,19 @@ const leadMap=(()=>{
     const {context:c,cssScale,visibleWidth,visibleHeight}=surface;
     const {frame,progress}=camera.sample(now);
     inspect.begin(c);
-    const [originX,originY,baseZoom,panX,panY,scale,blend]=frame;
+    const [originX,originY,baseZoom,blend]=frame;
     const target=markers(journey[stage].id==="dump"?6:ports[port][1])[0];
     const weight=overview?clamp(level/3,0,1):0;
     const gx=mix(originX,target[0],weight),gy=mix(originY,target[1],weight);
     const factor=1.25**level;
     const z=baseZoom*factor;
-    // Keep the two ends of the schematic legible in the narrower viewport.
-    const compact=visibleWidth<650;
-    const k=Math.min(scale,visibleWidth/465,compact?1.12:1.3)*factor;
-    const half=visibleWidth/(2*k);
-    const sx=level>0?anchors[stage]?.[0]??panX:clamp(panX,453-half,half+15);
-    const sy=level>0?anchors[stage]?.[1]??panY:compact?clamp(panY,202,224):panY;
+    const [w,h]=meyrinMap.extent;
+    const k=Math.min(visibleWidth/w,visibleHeight/h)*factor;
+    const [cx,cy]=meyrinMap.center;
+    const [ax,ay]=anchors[stage]||meyrinMap.center;
+    const focusWeight=clamp(level/2,0,1);
+    const sx=mix(cx,ax,focusWeight),sy=mix(cy,ay,focusWeight);
+    const localSize=clamp(13/cssScale,12,36)/k;
     const {id}=journey[stage];
     const ip=id==="dump"?6:ports[port][1];
     const size=clamp(12/cssScale,12,26);
@@ -210,7 +194,7 @@ const leadMap=(()=>{
     }
     if(blend>0){
       layer(sx,sy,k,blend);
-      injectors(c,t);
+      injectors(c,t,localSize);
       c.restore();
     }
     const local=stage<6&&!overview;
@@ -258,14 +242,9 @@ const leadMap=(()=>{
       c.restore();
     }
     if(blend>=.5){
+      meyrinMap.key(c,surface,k,localSize*k);
       layer(sx,sy,k,blend);
-      const r=21/(cssScale*k);
-      anchors.forEach(([x,y],i)=>inspect.circle(c,x,y,r,...destination(i)));
-      inspect.circle(c,350,287,65,...destination(3));
-      inspect.circle(c,191,166,77,...destination(4));
-      inspect.box(c,98,316,137,32,...destination(1));
-      inspect.box(c,380,72,65,36,...destination(6));
-      injectorLabels(c,size*1.08/k);
+      injectorLabels(c,localSize,12/(cssScale*k));
       c.restore();
     }
     inspect.finish(c);

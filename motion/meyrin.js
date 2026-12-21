@@ -17,7 +17,9 @@ const meyrinMap=(()=>{
     const a=-(1+j+i/16)*tau/4;
     return [-23+x+radius*Math.cos(a),131+y+radius*Math.sin(a)];
   }));
-  const leir=route([...outline,outline[0]]);
+  // Start the orbit at the EI injection point halfway down the west straight.
+  const entry=[-23-dx-radius,131];
+  const leir=route([entry,...outline.slice(17),...outline.slice(0,17),entry]);
   const linac4=route([[-110+86*Math.cos(.735),142+86*Math.sin(.735)],[-110,142]]);
   const linac3=route([[-65.5,97.5],[-72,97.5-Math.sqrt(17**2-6.5**2)]]);
   // L4T turns back towards LT. The injection and extraction lines cross
@@ -30,9 +32,15 @@ const meyrinMap=(()=>{
 
   // ITE bends into the bidirectional ETL. EI enters the west straight.
   // EE leaves the upper straight and ETP returns to PS straight section 26.
-  const etl=[[-74,70],[-69,78],[-35,115]];
-  const toLeir=route([linac3.at(1),[-76.5,71],[-76.5,69],[-75,68],...etl,
-    [-34,119],[-34,131]]);
+  const etl=[[-69,78],[-35,115]];
+  // Approximate the four ITE dipoles by a semicircle tangent to the linac.
+  const angle=Math.asin(-6.5/linac3.length);
+  const ite=Array.from({length:25},(_,i)=>{
+    const a=angle+i*Math.PI/24;
+    return [-74-2*Math.cos(a),70-2*Math.sin(a)];
+  });
+  const toLeir=route([linac3.at(1),...ite,...etl,
+    [-34,119],entry]);
   const leirToPs=route([[-23,131-dy-radius],[-31,119],...etl.slice().reverse(),
     [-80,64],ps.at(.406)]);
   const lead=[linac3,toLeir,leir,leirToPs];
@@ -106,5 +114,5 @@ const meyrinMap=(()=>{
     traced(c,[[x,y-5],[x,y],[end,y],[end,y-5]],ink.muted,1.6);
     backedLabel(c,metres+" m",(x+end)/2,y-size,{size,align:"center",color:ink.muted});
   }
-  return {draw,annotate,key,center,extent,linac4,linac3,psb,leir,ps,toSps};
+  return {draw,annotate,key,center,extent,linac4,linac3,psb,leir,ps,toSps,toLeir,leirToPs};
 })();

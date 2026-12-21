@@ -43,12 +43,3 @@
   #ionSteps button { flex-direction:column; gap:2px; min-height:42px; }
   #liveValue { font-size:10px; }
 }
-#mapView:has(#meyrinKey:not([hidden])) { grid-template-rows:auto minmax(0,1fr) auto; }
-#meyrinKey { display:flex; align-items:center; gap:14px; padding:6px 12px; font:13px var(--mono); color:var(--muted); }
-#meyrinKey span:first-child { color:var(--beam-one); }
-#meyrinKey span::before { content:""; display:inline-block; width:21px; border-top:2px solid; margin-right:6px; vertical-align:middle; }
-#meyrinKey small { margin-left:auto; font:12px system-ui,sans-serif; }
-
-@media(max-width:760px) {
-  #mapView:has(#meyrinKey:not([hidden])) { height:clamp(304px,93vw,430px); }
-}
