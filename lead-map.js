@@ -11,19 +11,20 @@ const leadMap=(()=>{
   let level=0;
   function resetZoom(){level=0;}
   function zoomBy(delta){
-    // The fitted plan already shows the entire injector complex.
-    if(stage<6&&!overview&&level===0&&delta<0){
+    // Step out through the full Meyrin plan before the CERN overview.
+    if(stage<6&&!overview&&level===(stage<4?-1:0)&&delta<0){
       byId("overview").click();
       return;
     }
     level=clamp(level+delta,-2,3);
+    if(stage<4&&!overview&&(level===-1||level===0&&delta>0))focusMap();
   }
   function focus(step,ip,overview,point){
     const local=step<6&&!overview;
     const target=overview?overviewCamera:local?meyrinCamera:
       point?{center:point.center,zoom:2.6}:
       step===6?phaseCameras.sps:step===7?phaseCameras.injection:collisionCamera({ip});
-    camera.aim([...target.center,target.zoom,local?1:0]);
+    camera.aim([...target.center,target.zoom,local?1:0,local&&step<4&&level>=0?1:0]);
     byId("meyrinKey").hidden=byId("meyrinRefs").hidden=!local;
     byId("meyrinKey").querySelector("small").textContent=lang("CERN 도면 기반 · 근사 배치","CERN plan · approximate");
     if(local)return {
@@ -40,11 +41,12 @@ const leadMap=(()=>{
     };
   }
 
-  function injectors(c,t,size){
-    meyrinMap.draw(c,"Pb",size);
-    disc(c,...source,3,ink.ion);
-    for(const [x,y] of [first,last])traced(c,[[x-2,y+4],[x+2,y-4]],ink.amber,2);
-    const dot=(path,u,color=ink.cyan)=>particle(c,...path.at(u),2.7,color);
+  function injectors(c,t,size,close){
+    meyrinMap.draw(c,"Pb",size,close);
+    const markerScale=Math.min(1,size/9);
+    disc(c,...source,3*markerScale,ink.ion);
+    for(const [x,y] of [first,last])traced(c,[[x-2*markerScale,y+4*markerScale],[x+2*markerScale,y-4*markerScale]],ink.amber,2*markerScale);
+    const dot=(path,u,color=ink.cyan)=>particle(c,...path.at(u),2.7*markerScale,color);
     if(stage===0)dot(linac3,.12*frac(t),ink.ion);
     if(stage===1){
       const u=frac(t/2);
@@ -72,12 +74,30 @@ const leadMap=(()=>{
     }
   }
 
-  function injectorLabels(c,size,r){
+  function injectorLabels(c,size,r,close){
     for(const [path,i] of [[ps,4],[toSps,5],[leir,3],[toLeir,2],[linac3,1]]){
       const data=destination(i);
       for(let j=0;j<=path.length/r;j++)inspect.circle(c,...path.at(j*r/path.length),r,...data);
     }
     anchors.forEach(([x,y],i)=>inspect.circle(c,x,y,Math.min(r,6),...destination(i)));
+    if(close){
+      // Keep the four nearby stages individually selectable at this scale.
+      const labels=[
+        [0,ions[0].name,-70,119],
+        [1,"Linac3",-99,91,"17 m"],
+        [2,ions[2].name,-46,68],
+        [3,"LEIR",-1,113,"78.5 m"],
+        [4,"PS",-13,84]
+      ];
+      for(const [i,name,x,y,length] of labels){
+        const anchor=i===3?[-12,131]:i===4?ps.at(.27):anchors[i];
+        traced(c,[anchor,[x,y]],ink.line,size*.07);
+        backedLabel(c,name,x,y,{align:"center",size,bold:true,color:i===stage?ink.cyan:ink.white});
+        if(length)backedLabel(c,length,x,y+size*1.18,{align:"center",size:size*.92,color:ink.muted});
+        inspect.box(c,x-3*size,y-size,6*size,(length?3:2)*size,...destination(i));
+      }
+      return;
+    }
     meyrinMap.annotate(c,"Pb",size,(n,x,y)=>{
       inspect.box(c,x-2*size,y-size,4*size,3*size,...destination([null,null,1,3,4,6][n]));
     });
@@ -128,18 +148,22 @@ const leadMap=(()=>{
     const {context:c,cssScale,visibleWidth,visibleHeight}=surface;
     const {frame,progress}=camera.sample(now);
     inspect.begin(c);
-    const [originX,originY,baseZoom,blend]=frame;
+    const [originX,originY,baseZoom,blend,close]=frame;
     const target=markers(journey[stage].id==="dump"?6:ports[port][1])[0];
     const weight=overview?clamp(level/3,0,1):0;
     const gx=mix(originX,target[0],weight),gy=mix(originY,target[1],weight);
     const factor=1.25**level;
     const z=baseZoom*factor;
     const [w,h]=meyrinMap.extent;
-    const k=Math.min(visibleWidth/w,visibleHeight/h)*factor;
+    const fit=Math.min(visibleWidth/w,visibleHeight/h);
+    // Metres around the Linac3 return bend, shared ETL and LEIR ring.
+    const inset=Math.min(visibleWidth/142,visibleHeight/116);
+    const k=mix(fit,inset,close)*Math.max(1,factor);
     const [cx,cy]=meyrinMap.center;
     const [ax,ay]=anchors[stage]||meyrinMap.center;
     const focusWeight=clamp(level/2,0,1);
-    const sx=mix(cx,ax,focusWeight),sy=mix(cy,ay,focusWeight);
+    const sx=mix(mix(cx,-53,close),ax,focusWeight);
+    const sy=mix(mix(cy,98,close),ay,focusWeight);
     const localSize=clamp(13/cssScale,12,36)/k;
     const {id}=journey[stage];
     const ip=id==="dump"?6:ports[port][1];
@@ -194,7 +218,7 @@ const leadMap=(()=>{
     }
     if(blend>0){
       layer(sx,sy,k,blend);
-      injectors(c,t,localSize);
+      injectors(c,t,localSize,close);
       c.restore();
     }
     const local=stage<6&&!overview;
@@ -244,7 +268,7 @@ const leadMap=(()=>{
     if(blend>=.5){
       meyrinMap.key(c,surface,k,localSize*k);
       layer(sx,sy,k,blend);
-      injectorLabels(c,localSize,12/(cssScale*k));
+      injectorLabels(c,localSize,12/(cssScale*k),close>=.5);
       c.restore();
     }
     inspect.finish(c);

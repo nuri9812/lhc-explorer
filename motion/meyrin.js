@@ -55,7 +55,7 @@ const meyrinMap=(()=>{
     ["SPS","",-232,-17]
   ];
   const center=[-66,50], extent=[416,366];
-  function draw(c,beam,size){
+  function draw(c,beam,size,leadFocus=0){
     const active=beam==="pp"?proton:lead;
     const w=clamp(size/15,.5,1.05);
     function track(path,on){
@@ -83,6 +83,16 @@ const meyrinMap=(()=>{
         const [x,y]=path.at(f),[a,b]=path.at(f-.02);
         arrow(c,x,y,Math.atan2(y-b,x-a),color,6*w);
       }
+    }
+    if(leadFocus>0){
+      // Keep the incoming ITE bend visible where the outgoing lines cross it.
+      c.save();
+      c.globalAlpha*=1-.72*leadFocus;
+      for(const path of proton)track(path,false);
+      for(const path of [leirToPs,ps,toSps])track(path,true);
+      c.restore();
+      for(const path of [linac3,toLeir,leir])track(path,true);
+      return;
     }
     for(const branch of branches){
       c.save();
