@@ -1,6 +1,8 @@
 .atlas-home { max-width: 1120px; margin: 14px auto 60px; }
 .atlas-home h2 { display:flex; align-items:baseline; gap:16px; margin: 30px 0 0; padding-bottom:12px; font-size:20px; border-bottom:1px solid var(--control-edge); }
 .atlas-home h2 span, .route small, .ion-read small { font: 13px var(--mono); color:var(--accent); }
+.atlas-home [aria-disabled] h2, .atlas-home [aria-disabled] h2 span { color:var(--muted); }
+.atlas-home h2 small { margin-left:auto; font:500 13px system-ui,sans-serif; }
 .route { display:grid; grid-template-columns: 25% 1fr auto; align-items:center; padding:18px 3% 18px 0; gap:4%; border-bottom:1px solid var(--edge); }
 .route canvas { aspect-ratio: 2.5; }
 .route h3 { font:400 clamp(24px,3vw,38px)/1.3 var(--display); letter-spacing:-.045em; margin:8px 0; }

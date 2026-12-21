@@ -28,7 +28,12 @@ jobs:
       - name: Build versioned site
         run: |
           mkdir _site
-          cp -R *.html *.js *.css motion sites detectors _site/
+          # Keep J-PARC sources in the repository while the route is disabled.
+          for file in *.html *.js *.css motion sites detectors; do
+            case "$file" in jparc*) continue ;; esac
+            cp -R "$file" _site/
+          done
+          cp .github/jparc-redirect.html _site/jparc.html
           python3 .github/version-assets.py _site
       - uses: actions/upload-pages-artifact@v4
         with:

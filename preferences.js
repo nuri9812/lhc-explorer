@@ -61,7 +61,8 @@ function updatePreferenceLinks() {
       const page = preferenceUrl.pathname.split("/").pop();
       const dest = url.pathname.split("/").pop();
       const origin = common.includes(page) ? preferenceUrl.searchParams.get("from") : page;
-      const back = ["pp.html", "pbpb.html", "jparc.html", "index.html"].includes(origin) ? origin : null;
+      const back = origin === "jparc.html" ? "index.html"
+        : ["pp.html", "pbpb.html", "index.html"].includes(origin) ? origin : null;
       if (back && common.includes(dest)) {
         url.searchParams.set("from", back);
         if (back !== "index.html") url.searchParams.set("stage", page === back ? location.hash.slice(1) : preferenceUrl.searchParams.get("stage") || "");
@@ -75,10 +76,9 @@ function updatePreferenceLinks() {
         url.pathname = url.pathname.replace(/[^/]+$/, back);
         if (back !== "index.html") {
           const stage = (preferenceUrl.searchParams.get("stage") || "").replace(/-details$/, "");
-          const fallback = back === "pp.html" ? "ion-source" : back === "pbpb.html" ? "ip-cms" : "target";
+          const fallback = back === "pp.html" ? "ion-source" : "ip-cms";
           url.hash = details ? (stage && stage !== "overview" && stage !== "all" ? stage : fallback) + "-details" : stage;
-          if(back === "jparc.html") link.textContent = details ? "Details" : "J-PARC";
-        } else link.textContent = back === "index.html" ? tr("가속기 선택") : "J-PARC";
+        } else link.textContent = tr("가속기 선택");
       }
       link.href = preferenceLink(url.href);
     }
