@@ -15,7 +15,7 @@ try {
 }
 const preferences = {
   animation: [preferenceUrl.searchParams.get("animation"), storedPreferences.animation].find(value => animationModes.includes(value)) ?? "optimized",
-  theme: [preferenceUrl.searchParams.get("theme"), storedPreferences.theme].find(value => preferenceThemes.includes(value)) ?? "dark",
+  theme: [preferenceUrl.searchParams.get("theme"), storedPreferences.theme].find(value => preferenceThemes.includes(value)) ?? "light",
   language: [preferenceUrl.searchParams.get("lang"), storedPreferences.language].find(value => preferenceLanguages.includes(value)) ?? "ko",
 };
 const appLocale = preferences.language === "en" ? "en-US" : "ko-KR";
